@@ -1,0 +1,148 @@
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.neoforged.gradle.userdev' version '7.0.170'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenLocal()
+    maven {
+        name = 'Shadows of Fire'
+        url = 'https://maven.shadowsoffire.dev/releases'
+        content {
+            includeGroup 'dev.shadowsoffire'
+        }
+    }
+    // Transitive runtime dependencies of Apotheosis, only needed for the Gradle dev client.
+    maven {
+        name = 'Curios'
+        url = 'https://maven.theillusivec4.top/'
+        content {
+            includeGroup 'top.theillusivec4.curios'
+        }
+    }
+    maven {
+        name = 'BlameJared (Patchouli)'
+        url = 'https://maven.blamejared.com'
+        content {
+            includeGroup 'vazkii.patchouli'
+        }
+    }
+}
+
+base {
+    archivesName = "${mod_id}-${mod_loader}-${minecraft_version}"
+}
+
+// Mojang ships Java 21 to end users starting in 1.20.5, so mods should target Java 21.
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+runs {
+    configureEach {
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+        systemProperty 'forge.logging.console.level', 'debug'
+
+        modSource project.sourceSets.main
+    }
+
+    client {
+        // Dev-only convenience for manual testing: jump straight into a world.
+        if (project.hasProperty('quickPlayWorld')) {
+            argument '--quickPlaySingleplayer'
+            argument project.property('quickPlayWorld')
+        }
+        // Dev-only end-to-end self test (see src/main/java/.../dev). Never part of the release jar.
+        if (project.hasProperty('devTest')) {
+            systemProperty 'easyautoreforger.devtest', project.property('devTest').toString()
+            argument '--width'
+            argument '1280'
+            argument '--height'
+            argument '800'
+        }
+    }
+
+    server {
+        argument '--nogui'
+    }
+}
+
+// Sets up a dependency configuration called 'localRuntime'.
+// Mods in it are present when running the game from Gradle, but are not published as dependencies.
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+
+    // Apotheosis API (and the libraries its public API types come from). Never bundled.
+    compileOnly "dev.shadowsoffire:Apotheosis:${minecraft_version}-${apotheosis_version}"
+    compileOnly "dev.shadowsoffire:Placebo:${minecraft_version}-${placebo_version}"
+    compileOnly "dev.shadowsoffire:ApothicAttributes:${minecraft_version}-${apothic_attributes_version}"
+
+    // Present only in the Gradle dev client.
+    localRuntime "dev.shadowsoffire:Apotheosis:${minecraft_version}-${apotheosis_version}"
+    localRuntime "dev.shadowsoffire:Placebo:${minecraft_version}-${placebo_version}"
+    localRuntime "dev.shadowsoffire:ApothicAttributes:${minecraft_version}-${apothic_attributes_version}"
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            apotheosis_version_range: apotheosis_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+// The dev self-test driver is loaded reflectively and only when -Deasyautoreforger.devtest is set.
+// Keep it out of the jar that players download.
+tasks.named('jar', Jar).configure {
+    exclude 'com/uncraftbar/easyautoreforger/dev/**'
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
