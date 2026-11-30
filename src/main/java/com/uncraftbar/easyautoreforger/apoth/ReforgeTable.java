@@ -15,9 +15,14 @@ import org.jetbrains.annotations.Nullable;
  * Read-only view of an open Apotheosis reforging table.
  *
  * <p>All knowledge about the reforging menu layout lives here so other Minecraft/Apotheosis
- * versions only need to adapt this package. Layout (Apotheosis 8.x, NeoForge 1.21.1):
+ * versions only need to adapt this package. Layout (Apotheosis 9.x, NeoForge 26.1.2):
  * slot 0 = item to reforge, 1 = rarity material, 2 = Sigils of Rebirth, 3-5 = the three
  * reforge choices (exact previews, synced from the server), then the player inventory.</p>
+ *
+ * <p>Apotheosis 9.x does not sync reforging recipes to clients, so the client-side menu never finds a
+ * recipe: its {@code mayPickup} on the choices is always false and it never fills the cost array itself.
+ * Costs therefore come only from the menu's server-synced DataSlots ({@code getMatCost} and friends),
+ * and affordability is computed here from those, never from the menu's own checks.</p>
  */
 public final class ReforgeTable {
     public static final int INPUT_SLOT = 0;
@@ -56,19 +61,19 @@ public final class ReforgeTable {
     }
 
     public int guiLeft() {
-        return screen.getGuiLeft();
+        return screen.getLeftPos();
     }
 
     public int guiTop() {
-        return screen.getGuiTop();
+        return screen.getTopPos();
     }
 
     public int guiWidth() {
-        return screen.getXSize();
+        return screen.getImageWidth();
     }
 
     public int guiHeight() {
-        return screen.getYSize();
+        return screen.getImageHeight();
     }
 
     public ItemStack input() {

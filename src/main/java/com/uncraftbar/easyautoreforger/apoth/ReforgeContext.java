@@ -5,11 +5,11 @@ import dev.shadowsoffire.apotheosis.affix.AffixHelper;
 import dev.shadowsoffire.apotheosis.loot.LootCategory;
 import dev.shadowsoffire.apotheosis.loot.LootRarity;
 import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
-import dev.shadowsoffire.placebo.reload.DynamicHolder;
+import dev.shadowsoffire.placebo.dynreg.DynamicHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -58,18 +58,18 @@ public record ReforgeContext(ItemStack input, @Nullable LootRarity rarity, LootC
     }
 
     /** Builds are saved per loot category (sword, bow, chestplate...) and rarity. */
-    public ResourceLocation categoryId() {
+    public Identifier categoryId() {
         return category.getKey();
     }
 
     @Nullable
-    public ResourceLocation rarityId() {
+    public Identifier rarityId() {
         return rarity == null ? null : RarityRegistry.INSTANCE.getKey(rarity);
     }
 
     /** "Sword @ Mythic" for a saved build, also when no table is open. */
-    public static Component describe(ResourceLocation categoryId, ResourceLocation rarityId) {
-        LootCategory category = Apoth.BuiltInRegs.LOOT_CATEGORY.get(categoryId);
+    public static Component describe(Identifier categoryId, Identifier rarityId) {
+        LootCategory category = Apoth.BuiltInRegs.LOOT_CATEGORY.getValue(categoryId);
         Component categoryName = category == null ? Component.literal(categoryId.getPath())
             : Component.translatable(category.getDescId());
         LootRarity rarity = RarityRegistry.INSTANCE.getValue(rarityId);
@@ -79,7 +79,7 @@ public record ReforgeContext(ItemStack input, @Nullable LootRarity rarity, LootC
 
     /** Base item name without the generated affix name ("Diamond Sword", not "Violent Diamond Sword of Slaying"). */
     public Component itemName() {
-        return input.getItem().getDescription();
+        return Component.translatable(input.getItem().getDescriptionId());
     }
 
     public Component rarityName() {

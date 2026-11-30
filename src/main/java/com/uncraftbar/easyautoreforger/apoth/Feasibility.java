@@ -4,7 +4,7 @@ import com.uncraftbar.easyautoreforger.filter.AffixRequirement;
 import com.uncraftbar.easyautoreforger.filter.TargetBuild;
 import dev.shadowsoffire.apotheosis.affix.AffixType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -59,9 +59,9 @@ public final class Feasibility {
         if (context.rarity() == null) return Component.translatable("chat.easyautoreforger.problem.no_rarity");
 
         Map<AffixType, Integer> perType = new EnumMap<>(AffixType.class);
-        List<ResourceLocation> ids = new ArrayList<>();
+        List<Identifier> ids = new ArrayList<>();
         for (AffixRequirement requirement : build.affixes()) {
-            ResourceLocation id = requirement.affixId();
+            Identifier id = requirement.affixId();
             if (!Affixes.exists(id)) {
                 return Component.translatable("chat.easyautoreforger.problem.unknown_affix", id.toString());
             }

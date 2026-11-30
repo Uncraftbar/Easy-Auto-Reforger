@@ -14,8 +14,8 @@ final class Chat {
     static void message(Component message) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
-        player.displayClientMessage(Component.translatable("chat.easyautoreforger.prefix")
-            .withStyle(ChatFormatting.DARK_AQUA).append(" ").append(message), false);
+        player.sendSystemMessage(Component.translatable("chat.easyautoreforger.prefix")
+            .withStyle(ChatFormatting.DARK_AQUA).append(" ").append(message));
     }
 
     static void error(Component message) {

@@ -7,7 +7,7 @@ import com.uncraftbar.easyautoreforger.filter.AffixRequirement;
 import com.uncraftbar.easyautoreforger.filter.AugmentWish;
 import com.uncraftbar.easyautoreforger.filter.ChoiceScope;
 import com.uncraftbar.easyautoreforger.filter.TargetBuild;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.fml.loading.FMLPaths;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,7 +49,7 @@ public final class ReforgeSettings {
     }
 
     /** Saved builds for one item category and rarity that would actually stop the loop. */
-    public List<TargetBuild> buildsFor(ResourceLocation category, ResourceLocation rarity) {
+    public List<TargetBuild> buildsFor(Identifier category, Identifier rarity) {
         return builds.stream().filter(build -> build.isFor(category, rarity)).filter(TargetBuild::isValid).toList();
     }
 
@@ -59,7 +59,7 @@ public final class ReforgeSettings {
 
     /** The saved augment wish for this item category, rarity and affix type, or null. */
     @Nullable
-    public AugmentWish wishFor(ResourceLocation category, ResourceLocation rarity, String type) {
+    public AugmentWish wishFor(Identifier category, Identifier rarity, String type) {
         return wishes.stream().filter(wish -> wish.isFor(category, rarity, type)).findFirst().orElse(null);
     }
 
@@ -148,8 +148,8 @@ public final class ReforgeSettings {
 
     private static TargetBuild parse(BuildData data) {
         if (data == null) return null;
-        ResourceLocation category = data.category == null ? null : ResourceLocation.tryParse(data.category);
-        ResourceLocation rarity = data.rarity == null ? null : ResourceLocation.tryParse(data.rarity);
+        Identifier category = data.category == null ? null : Identifier.tryParse(data.category);
+        Identifier rarity = data.rarity == null ? null : Identifier.tryParse(data.rarity);
         if (category == null || rarity == null) {
             EasyAutoReforgerMod.LOGGER.warn("Ignoring a build without a valid category/rarity: {} / {}", data.category, data.rarity);
             return null;
@@ -158,7 +158,7 @@ public final class ReforgeSettings {
         build.setMinSockets(data.minSockets);
         if (data.affixes != null) {
             for (AffixData affix : data.affixes) {
-                ResourceLocation id = affix == null || affix.id == null ? null : ResourceLocation.tryParse(affix.id);
+                Identifier id = affix == null || affix.id == null ? null : Identifier.tryParse(affix.id);
                 if (id == null) continue;
                 build.put(new AffixRequirement(id, affix.minRoll));
             }
@@ -169,13 +169,13 @@ public final class ReforgeSettings {
     @Nullable
     private static AugmentWish parse(WishData data) {
         if (data == null || data.type == null) return null;
-        ResourceLocation category = data.category == null ? null : ResourceLocation.tryParse(data.category);
-        ResourceLocation rarity = data.rarity == null ? null : ResourceLocation.tryParse(data.rarity);
+        Identifier category = data.category == null ? null : Identifier.tryParse(data.category);
+        Identifier rarity = data.rarity == null ? null : Identifier.tryParse(data.rarity);
         if (category == null || rarity == null) return null;
         AugmentWish wish = new AugmentWish(category, rarity, data.type);
         if (data.wanted != null) {
             for (AffixData affix : data.wanted) {
-                ResourceLocation id = affix == null || affix.id == null ? null : ResourceLocation.tryParse(affix.id);
+                Identifier id = affix == null || affix.id == null ? null : Identifier.tryParse(affix.id);
                 if (id != null) wish.put(new AffixRequirement(id, affix.minRoll));
             }
         }

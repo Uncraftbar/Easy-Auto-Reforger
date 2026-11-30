@@ -10,9 +10,9 @@ import com.uncraftbar.easyautoreforger.gui.BuilderScreen;
 import com.uncraftbar.easyautoreforger.gui.CustomImageButton;
 import com.uncraftbar.easyautoreforger.gui.GuiTheme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.bus.api.EventPriority;
@@ -26,12 +26,12 @@ import org.lwjgl.glfw.GLFW;
 
 /** Adds the ⚙/▶ buttons to the reforging table, draws match highlights, and guards input while running. */
 public final class ClientEventHandler {
-    private static final ResourceLocation CONFIG_ICON = icon("config_button");
-    private static final ResourceLocation CONFIG_ICON_HOVER = icon("config_button_highlighted");
-    private static final ResourceLocation PLAY_ICON = icon("play_button");
-    private static final ResourceLocation PLAY_ICON_HOVER = icon("play_button_highlighted");
-    private static final ResourceLocation STOP_ICON = icon("stop_button");
-    private static final ResourceLocation STOP_ICON_HOVER = icon("stop_button_highlighted");
+    private static final Identifier CONFIG_ICON = icon("config_button");
+    private static final Identifier CONFIG_ICON_HOVER = icon("config_button_highlighted");
+    private static final Identifier PLAY_ICON = icon("play_button");
+    private static final Identifier PLAY_ICON_HOVER = icon("play_button_highlighted");
+    private static final Identifier STOP_ICON = icon("stop_button");
+    private static final Identifier STOP_ICON_HOVER = icon("stop_button_highlighted");
 
     private static final int BUTTON_SIZE = 18;
     private static final int BUTTON_GAP = 2;
@@ -42,8 +42,8 @@ public final class ClientEventHandler {
     @Nullable private CustomImageButton configButton;
     @Nullable private CustomImageButton toggleButton;
 
-    private static ResourceLocation icon(String name) {
-        return ResourceLocation.fromNamespaceAndPath(EasyAutoReforgerMod.MODID, "gui/" + name + ".png");
+    private static Identifier icon(String name) {
+        return Identifier.fromNamespaceAndPath(EasyAutoReforgerMod.MODID, "gui/" + name + ".png");
     }
 
     @SubscribeEvent
@@ -114,7 +114,12 @@ public final class ClientEventHandler {
         event.addListener(toggleButton);
     }
 
-    /** Runs inside the container's translated pose, so coordinates are relative to the GUI's top-left corner. */
+    /**
+     * Runs inside the container's translated pose, so coordinates are relative to the GUI's top-left corner.
+     * NeoForge deprecated this event in 26.1.2 for {@code ScreenEvent.Render.Foreground}, which only exists in
+     * later 26.1.2 builds; this one is still fired by every 26.1.2 build, so it keeps older NeoForge working.
+     */
+    @SuppressWarnings("removal")
     @SubscribeEvent
     public void onContainerForeground(ContainerScreenEvent.Render.Foreground event) {
         AugmentTable augment = AugmentTable.of(event.getContainerScreen());
@@ -125,7 +130,7 @@ public final class ClientEventHandler {
         }
         ReforgeTable table = ReforgeTable.of(event.getContainerScreen());
         if (table == null) return;
-        GuiGraphics graphics = event.getGuiGraphics();
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
         Minecraft minecraft = Minecraft.getInstance();
 
         float pulse = 0.8F + 0.2F * Mth.sin((minecraft.level == null ? 0 : minecraft.level.getGameTime()) * 0.3F);
@@ -142,17 +147,17 @@ public final class ClientEventHandler {
     }
 
     /** Status line just above the GUI, but never above the top of the screen (GUI-relative coordinates). */
-    private static void drawStatus(GuiGraphics graphics, @Nullable Component status, boolean running, int guiTop, int guiWidth) {
+    private static void drawStatus(GuiGraphicsExtractor graphics, @Nullable Component status, boolean running, int guiTop, int guiWidth) {
         if (status == null) return;
         Minecraft minecraft = Minecraft.getInstance();
         int textY = Math.max(3, guiTop - 11) - guiTop;
         int textWidth = minecraft.font.width(status);
         int textX = (guiWidth - textWidth) / 2;
         graphics.fill(textX - 3, textY - 2, textX + textWidth + 3, textY + 10, 0xB0000000);
-        graphics.drawString(minecraft.font, status, textX, textY, running ? GuiTheme.WARNING : GuiTheme.TEXT, false);
+        graphics.text(minecraft.font, status, textX, textY, running ? GuiTheme.WARNING : GuiTheme.TEXT, false);
     }
 
-    private static void outline(GuiGraphics graphics, int left, int top, int right, int bottom, int color) {
+    private static void outline(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
         graphics.fill(left, top, right, top + 1, color);
         graphics.fill(left, bottom - 1, right, bottom, color);
         graphics.fill(left, top, left + 1, bottom, color);
@@ -185,7 +190,7 @@ public final class ClientEventHandler {
         boolean reforging = ReforgeTable.isReforgingScreen(event.getScreen());
         boolean augmenting = AugmentTable.isAugmentingScreen(event.getScreen());
         if (!reforging && !augmenting) return;
-        InputConstants.Key key = InputConstants.getKey(event.getKeyCode(), event.getScanCode());
+        InputConstants.Key key = InputConstants.getKey(event.getKeyEvent());
         if (Keybindings.TOGGLE.isActiveAndMatches(key)) {
             if (reforging) {
                 automation.toggle();

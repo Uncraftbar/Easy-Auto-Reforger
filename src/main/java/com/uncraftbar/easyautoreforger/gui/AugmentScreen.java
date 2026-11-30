@@ -9,7 +9,7 @@ import com.uncraftbar.easyautoreforger.config.ReforgeSettings;
 import com.uncraftbar.easyautoreforger.filter.AffixRequirement;
 import com.uncraftbar.easyautoreforger.filter.AugmentWish;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
@@ -18,7 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -45,12 +45,12 @@ public class AugmentScreen extends Screen {
     @Nullable private final ReforgeContext context;
     private final ReforgeSettings original;
     private final ReforgeSettings working;
-    private final Map<ResourceLocation, Float> itemAffixes;
+    private final Map<Identifier, Float> itemAffixes;
     private final int sigils;
     private List<Affixes.LibraryEntry> library = List.of();
-    private Map<ResourceLocation, Double> alternatives = Map.of();
+    private Map<Identifier, Double> alternatives = Map.of();
 
-    @Nullable private ResourceLocation replace;
+    @Nullable private Identifier replace;
     @Nullable private BuildList.Focus focus;
     private String search = "";
     private boolean rebuildPending;
@@ -81,7 +81,7 @@ public class AugmentScreen extends Screen {
         this.itemAffixes = AugmentTable.affixLevels(item);
         if (ready()) {
             library = Affixes.library(context);
-            ResourceLocation target = AugmentAutomation.INSTANCE.target();
+            Identifier target = AugmentAutomation.INSTANCE.target();
             if (target != null && itemAffixes.containsKey(target)) selectReplace(target);
         }
     }
@@ -108,7 +108,7 @@ public class AugmentScreen extends Screen {
         return wish;
     }
 
-    private void selectReplace(ResourceLocation id) {
+    private void selectReplace(Identifier id) {
         replace = id;
         Player player = minecraft == null ? net.minecraft.client.Minecraft.getInstance().player : minecraft.player;
         alternatives = player == null ? Map.of() : AugmentTable.alternatives(player, context.input(), id);
@@ -156,9 +156,8 @@ public class AugmentScreen extends Screen {
         if (!presets.contains(working.maxRerolls())) presets.add(0, working.maxRerolls());
         addRenderableWidget(CycleButton.<Integer>builder(value -> value == 0
                 ? Component.translatable("gui.easyautoreforger.config.max_rerolls.none")
-                : Component.literal(String.valueOf(value)))
+                : Component.literal(String.valueOf(value)), working.maxRerolls())
             .withValues(presets)
-            .withInitialValue(working.maxRerolls())
             .withTooltip(value -> Tooltip.create(Component.translatable("gui.easyautoreforger.config.max_rerolls.tooltip")))
             .create(left, y, wide, GuiTheme.CONTROL_HEIGHT, Component.translatable("gui.easyautoreforger.config.max_rerolls"),
                 (button, value) -> working.setMaxRerolls(value)));
@@ -184,7 +183,7 @@ public class AugmentScreen extends Screen {
         setInitialFocus(searchBox);
     }
 
-    private void initWantedEditor(ResourceLocation id) {
+    private void initWantedEditor(Identifier id) {
         AugmentWish wish = wish(false);
         AffixRequirement requirement = wish == null ? null : wish.get(id);
         if (requirement == null) return;
@@ -268,10 +267,10 @@ public class AugmentScreen extends Screen {
         }
 
         rows.add(buildList.section(Component.translatable("gui.easyautoreforger.augment.section.reroll"), null));
-        List<ResourceLocation> ids = new ArrayList<>(itemAffixes.keySet());
-        ids.sort(Comparator.comparing((ResourceLocation id) -> Affixes.TYPE_ORDER.indexOf(Affixes.typeKey(id)))
+        List<Identifier> ids = new ArrayList<>(itemAffixes.keySet());
+        ids.sort(Comparator.comparing((Identifier id) -> Affixes.TYPE_ORDER.indexOf(Affixes.typeKey(id)))
             .thenComparing(id -> Affixes.displayName(id).getString()));
-        for (ResourceLocation id : ids) {
+        for (Identifier id : ids) {
             float level = itemAffixes.get(id);
             Component status = id.equals(replace)
                 ? Component.translatable("gui.easyautoreforger.augment.rerolling")
@@ -298,7 +297,7 @@ public class AugmentScreen extends Screen {
         }
     }
 
-    private void describeWanted(ResourceLocation id) {
+    private void describeWanted(Identifier id) {
         AugmentWish wish = wish(false);
         AffixRequirement requirement = wish == null ? null : wish.get(id);
         if (requirement == null) return;
@@ -416,25 +415,25 @@ public class AugmentScreen extends Screen {
     // --- rendering -----------------------------------------------------------------------------
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (rebuildPending) {
             rebuildPending = false;
             rebuildWidgets();
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
         boolean dirty = !working.sameAs(original) || replace != null && !replace.equals(AugmentAutomation.INSTANCE.target());
         Component renderedTitle = dirty ? title.copy().append(Component.literal(" *").withStyle(ChatFormatting.GOLD)) : title;
         if (!ready()) {
-            graphics.drawString(font, renderedTitle, panel.innerLeft(), panel.y() + 8, GuiTheme.TEXT, false);
-            graphics.drawString(font, Component.translatable("gui.easyautoreforger.augment.no_item"), panel.innerLeft(),
+            graphics.text(font, renderedTitle, panel.innerLeft(), panel.y() + 8, GuiTheme.TEXT, false);
+            graphics.text(font, Component.translatable("gui.easyautoreforger.augment.no_item"), panel.innerLeft(),
                 panel.y() + 20, GuiTheme.MUTED, false);
             return;
         }
 
-        graphics.renderItem(context.input(), panel.innerLeft(), panel.y() + 6);
-        graphics.drawString(font, renderedTitle, panel.innerLeft() + 20, panel.y() + 6, GuiTheme.TEXT, false);
-        graphics.drawString(font, BuildList.ellipsize(font, context.input().getHoverName().copy().append(
+        graphics.item(context.input(), panel.innerLeft(), panel.y() + 6);
+        graphics.text(font, renderedTitle, panel.innerLeft() + 20, panel.y() + 6, GuiTheme.TEXT, false);
+        graphics.text(font, BuildList.ellipsize(font, context.input().getHoverName().copy().append(
                 Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY)).append(context.rarityName()), panel.innerWidth() - 20),
             panel.innerLeft() + 20, panel.y() + 17, GuiTheme.MUTED, false);
 
@@ -449,16 +448,16 @@ public class AugmentScreen extends Screen {
                 }
                 for (FormattedCharSequence wrapped : font.split(FormattedText.composite(line), rightWidth - 4)) {
                     if (y + 9 > textBottom - 2) break;
-                    graphics.drawString(font, wrapped, rightX, y, GuiTheme.TEXT, false);
+                    graphics.text(font, wrapped, rightX, y, GuiTheme.TEXT, false);
                     y += 10;
                 }
             }
         } else {
             if (searchBox != null && searchBox.getValue().isEmpty()) {
-                graphics.drawString(font, searchHint, searchBox.getX() + 4, searchBox.getY() + 5, GuiTheme.FAINT, false);
+                graphics.text(font, searchHint, searchBox.getX() + 4, searchBox.getY() + 5, GuiTheme.FAINT, false);
             }
             if (libraryList.isEmpty()) {
-                graphics.drawCenteredString(font, Component.translatable("gui.easyautoreforger.library.nothing"),
+                graphics.centeredText(font, Component.translatable("gui.easyautoreforger.library.nothing"),
                     rightX + rightWidth / 2, paneTop + 40, GuiTheme.MUTED);
             }
         }
@@ -466,11 +465,11 @@ public class AugmentScreen extends Screen {
         int y = paneBottom + 4;
         List<FormattedCharSequence> cost = font.split(costLine, panel.innerWidth());
         for (int line = 0; line < Math.min(2, cost.size()); line++, y += 10) {
-            graphics.drawString(font, cost.get(line), panel.innerLeft(), y, GuiTheme.MUTED, false);
+            graphics.text(font, cost.get(line), panel.innerLeft(), y, GuiTheme.MUTED, false);
         }
         List<FormattedCharSequence> odds = font.split(oddsLine, panel.innerWidth());
         for (int line = 0; line < Math.min(2, odds.size()); line++, y += 10) {
-            graphics.drawString(font, odds.get(line), panel.innerLeft(), y + 1, GuiTheme.TEXT, false);
+            graphics.text(font, odds.get(line), panel.innerLeft(), y + 1, GuiTheme.TEXT, false);
         }
     }
 
@@ -481,9 +480,9 @@ public class AugmentScreen extends Screen {
         ReforgeAutomation.INSTANCE.applySettings(working);
         if (replace != null) AugmentAutomation.INSTANCE.setTarget(replace);
         if (minecraft != null && minecraft.player != null) {
-            minecraft.player.displayClientMessage(Component.translatable("chat.easyautoreforger.prefix")
+            minecraft.player.sendSystemMessage(Component.translatable("chat.easyautoreforger.prefix")
                 .withStyle(ChatFormatting.DARK_AQUA).append(" ")
-                .append(Component.translatable("gui.easyautoreforger.augment.saved").withStyle(ChatFormatting.GREEN)), false);
+                .append(Component.translatable("gui.easyautoreforger.augment.saved").withStyle(ChatFormatting.GREEN)));
         }
         onClose();
     }

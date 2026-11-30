@@ -4,7 +4,7 @@ import com.uncraftbar.easyautoreforger.apoth.Affixes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -19,12 +19,12 @@ import java.util.Objects;
 public final class TargetBuild {
     public static final int MAX_SOCKETS = 16;
 
-    private final ResourceLocation categoryId;
-    private final ResourceLocation rarityId;
+    private final Identifier categoryId;
+    private final Identifier rarityId;
     private final List<AffixRequirement> affixes = new ArrayList<>();
     private int minSockets;
 
-    public TargetBuild(ResourceLocation categoryId, ResourceLocation rarityId) {
+    public TargetBuild(Identifier categoryId, Identifier rarityId) {
         this.categoryId = categoryId;
         this.rarityId = rarityId;
     }
@@ -35,11 +35,11 @@ public final class TargetBuild {
         minSockets = other.minSockets;
     }
 
-    public ResourceLocation categoryId() {
+    public Identifier categoryId() {
         return categoryId;
     }
 
-    public ResourceLocation rarityId() {
+    public Identifier rarityId() {
         return rarityId;
     }
 
@@ -47,7 +47,7 @@ public final class TargetBuild {
         return affixes;
     }
 
-    public boolean has(ResourceLocation affixId) {
+    public boolean has(Identifier affixId) {
         return affixes.stream().anyMatch(requirement -> requirement.affixId().equals(affixId));
     }
 
@@ -61,7 +61,7 @@ public final class TargetBuild {
         affixes.add(requirement);
     }
 
-    public void remove(ResourceLocation affixId) {
+    public void remove(Identifier affixId) {
         affixes.removeIf(requirement -> requirement.affixId().equals(affixId));
     }
 
@@ -73,7 +73,7 @@ public final class TargetBuild {
         this.minSockets = Math.max(0, Math.min(MAX_SOCKETS, minSockets));
     }
 
-    public boolean isFor(ResourceLocation category, ResourceLocation rarity) {
+    public boolean isFor(Identifier category, Identifier rarity) {
         return categoryId.equals(category) && rarityId.equals(rarity);
     }
 

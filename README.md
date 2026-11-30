@@ -1,6 +1,6 @@
 # Easy Auto Reforger
 
-> **Branch: `neoforge-1.21.1`**: NeoForge 1.21.1 with [Apotheosis](https://www.curseforge.com/minecraft/mc-mods/apotheosis) 8.4 or newer.
+> **Branch: `neoforge-26.1.2`**: NeoForge 26.1.2 with [Apotheosis](https://www.curseforge.com/minecraft/mc-mods/apotheosis) 9.0 or newer.
 
 A client-side Minecraft mod that automates the Apotheosis **Reforging Table**. Build the item you want out of the affixes that can actually roll on it, press a key, and the mod keeps reforging until one of the three reforge choices matches. Built on the same idea as [Easy Auto Cycler](https://github.com/Uncraftbar/Easy-Auto-Cycler).
 
@@ -29,9 +29,9 @@ The editor shows how many rerolls your sigils and XP pay for (Apotheosis' defaul
 
 ## Requirements
 
-- **Minecraft:** 1.21.1
-- **Mod loader:** [NeoForge](https://neoforged.net/) 21.1.x
-- **[Apotheosis](https://www.curseforge.com/minecraft/mc-mods/apotheosis)** 8.4 or newer (8.x). Apotheosis itself is on client and server; this mod only goes on your client
+- **Minecraft:** 26.1.2
+- **Mod loader:** [NeoForge](https://neoforged.net/) 26.1.2.x
+- **[Apotheosis](https://www.curseforge.com/minecraft/mc-mods/apotheosis)** 9.0 or newer (9.x). Apotheosis itself is on client and server; this mod only goes on your client
 
 ## Usage
 
@@ -41,7 +41,7 @@ The editor shows how many rerolls your sigils and XP pay for (Apotheosis' defaul
 4. Click **Save**, then press **R** or click **▶** to start; press again or click **■** to stop
 5. When it stops on a match, click the highlighted choice to take it
 
-Each reroll takes the cheapest choice (1× materials, sigils and the level requirement, like doing it by hand) and puts the result back, which makes Apotheosis roll three new choices. Both clicks go out together and the next decision is made the moment the server's answer arrives, so a reroll costs one network round trip: about 45 rerolls per second in singleplayer (at ~50 FPS), and roughly 1000 / ping per second on a server. That is the limit for a client-side mod, because it has to see the server's new choices before deciding to reroll again. Every answer is checked against what was expected, so the mod only ever acts on what the server really holds.
+Each reroll takes the cheapest choice (1× materials, sigils and the level requirement, like doing it by hand) and puts the result back, which makes Apotheosis roll three new choices. Both clicks go out together and the next decision is made the moment the server's answer arrives, so a reroll costs one network round trip: about 20 rerolls per second in singleplayer (measured in the software-rendered test client), and roughly 1000 / ping per second on a server. That is the limit for a client-side mod, because it has to see the server's new choices before deciding to reroll again. Every answer is checked against what was expected, so the mod only ever acts on what the server really holds.
 
 Builds are saved per item type and rarity (for example *Melee Weapon @ Mythic*), so a sword build is not used for armor.
 
@@ -61,7 +61,7 @@ Builds and settings are saved to `config/easyautoreforger.json`. Button position
 ./gradlew build
 ```
 
-Needs JDK 21 (set `JAVA_HOME` if your default Java is newer than Gradle 8.12 supports). The jar is in `build/libs/`.
+Gradle 9.3 runs on JDK 17 to 25 (set `JAVA_HOME` if your default Java is newer). The mod itself is compiled for Java 25: if no JDK 25 is installed, Gradle downloads one. The jar is in `build/libs/`.
 
 ### Dev self test
 
@@ -69,4 +69,4 @@ Needs JDK 21 (set `JAVA_HOME` if your default Java is newer than Gradle 8.12 sup
 
 ## Other versions
 
-Other Minecraft versions will be separate branches in this repository, like Easy Auto Cycler. See [PORTING.md](PORTING.md) for what differs between Apotheosis versions.
+Other Minecraft versions are separate branches in this repository, like Easy Auto Cycler: `neoforge-1.21.1` (Apotheosis 8.x) and `neoforge-26.1.2` (Apotheosis 9.x). See [PORTING.md](PORTING.md) for what differs between Apotheosis versions.

@@ -10,9 +10,9 @@ import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingScreen;
 import dev.shadowsoffire.apotheosis.loot.LootController;
 import dev.shadowsoffire.apotheosis.loot.LootRarity;
 import dev.shadowsoffire.apotheosis.tiers.WorldTier;
-import dev.shadowsoffire.placebo.reload.DynamicHolder;
+import dev.shadowsoffire.placebo.dynreg.DynamicHolder;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -24,10 +24,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Read-only view of an open Apotheosis augmenting table (Apotheosis 8.x).
+ * Read-only view of an open Apotheosis augmenting table (Apotheosis 9.x).
  *
  * <p>Slot 0 holds the affixed item, slot 1 the Sigils of Enhancement. "Reroll" is a menu button:
- * id = {@code REROLL | index << 1}, where index points into the item's affixes sorted by affix id.
+ * id = {@code REROLL_BTN | index << 1}, where index points into the item's affixes sorted by affix id.
  * The server replaces that affix with a random alternative of the same type (weighted by world tier
  * and luck) at a random roll, so unlike reforging there is no preview, but the client can compute the
  * exact chance of every alternative.</p>
@@ -66,15 +66,15 @@ public final class AugmentTable {
     }
 
     public int guiLeft() {
-        return screen.getGuiLeft();
+        return screen.getLeftPos();
     }
 
     public int guiTop() {
-        return screen.getGuiTop();
+        return screen.getTopPos();
     }
 
     public int guiWidth() {
-        return screen.getXSize();
+        return screen.getImageWidth();
     }
 
     public ItemStack item() {
@@ -89,7 +89,7 @@ public final class AugmentTable {
         return menu.getCarried();
     }
 
-    /** Costs are server config, synced to the client by Apotheosis. */
+    /** Costs are server config, synced to the client by Apotheosis ({@code AdventureConfig.ConfigPayload} on join and reload). */
     public static int rerollSigilCost() {
         return AdventureConfig.rerollSigilCost;
     }
@@ -111,8 +111,8 @@ public final class AugmentTable {
     }
 
     /** Affix id to roll level, in the order the menu's button ids use (sorted by id). */
-    public static Map<ResourceLocation, Float> affixLevels(ItemStack stack) {
-        Map<ResourceLocation, Float> levels = new LinkedHashMap<>();
+    public static Map<Identifier, Float> affixLevels(ItemStack stack) {
+        Map<Identifier, Float> levels = new LinkedHashMap<>();
         for (AffixInstance instance : AugmentingMenu.computeItemAffixes(stack)) {
             levels.put(instance.affix().getId(), instance.level());
         }
@@ -120,17 +120,17 @@ public final class AugmentTable {
     }
 
     /** Button id that rerolls the given affix, or -1 if the item does not have it. */
-    public static int rerollButton(ItemStack stack, ResourceLocation affixId) {
+    public static int rerollButton(ItemStack stack, Identifier affixId) {
         int index = new ArrayList<>(affixLevels(stack).keySet()).indexOf(affixId);
-        return index < 0 ? -1 : AugmentingMenu.REROLL | index << 1;
+        return index < 0 ? -1 : AugmentingMenu.REROLL_BTN | index << 1;
     }
 
     /**
      * What rerolling {@code affixId} can turn into, with the exact chance of each: the same alternatives
      * and weights the server uses ({@code LootController.getAlternativeAffixes}, world tier and luck).
      */
-    public static Map<ResourceLocation, Double> alternatives(Player player, ItemStack stack, ResourceLocation affixId) {
-        Map<ResourceLocation, Double> chances = new LinkedHashMap<>();
+    public static Map<Identifier, Double> alternatives(Player player, ItemStack stack, Identifier affixId) {
+        Map<Identifier, Double> chances = new LinkedHashMap<>();
         DynamicHolder<LootRarity> rarity = AffixHelper.getRarity(stack);
         DynamicHolder<Affix> holder = AffixRegistry.INSTANCE.holder(affixId);
         if (!rarity.isBound() || !holder.isBound()) return chances;

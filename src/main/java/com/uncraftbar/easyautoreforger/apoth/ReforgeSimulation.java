@@ -7,12 +7,12 @@ import dev.shadowsoffire.apotheosis.loot.LootController;
 import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
 import dev.shadowsoffire.apotheosis.tiers.GenContext;
 import dev.shadowsoffire.apotheosis.tiers.WorldTier;
-import dev.shadowsoffire.placebo.reload.DynamicHolder;
+import dev.shadowsoffire.placebo.dynreg.DynamicHolder;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -44,9 +44,9 @@ public final class ReforgeSimulation {
     };
 
     private final List<ItemStack> samples;
-    private final Object2IntMap<ResourceLocation> affixCounts;
+    private final Object2IntMap<Identifier> affixCounts;
 
-    private ReforgeSimulation(List<ItemStack> samples, Object2IntMap<ResourceLocation> affixCounts) {
+    private ReforgeSimulation(List<ItemStack> samples, Object2IntMap<Identifier> affixCounts) {
         this.samples = samples;
         this.affixCounts = affixCounts;
     }
@@ -77,7 +77,7 @@ public final class ReforgeSimulation {
         long started = System.nanoTime();
         RandomSource random = RandomSource.create();
         List<ItemStack> samples = new ArrayList<>(SAMPLES);
-        Object2IntMap<ResourceLocation> counts = new Object2IntOpenHashMap<>();
+        Object2IntMap<Identifier> counts = new Object2IntOpenHashMap<>();
         try {
             for (int sample = 0; sample < SAMPLES; sample++) {
                 GenContext generation = GenContext.forPlayer(random, player);
@@ -100,7 +100,7 @@ public final class ReforgeSimulation {
     }
 
     /** Fraction of reforge choices that carry this affix at any roll. */
-    public double affixRate(ResourceLocation affixId) {
+    public double affixRate(Identifier affixId) {
         return samples.isEmpty() ? 0 : affixCounts.getInt(affixId) / (double) samples.size();
     }
 

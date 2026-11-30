@@ -1,6 +1,6 @@
 package com.uncraftbar.easyautoreforger.filter;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
@@ -8,7 +8,7 @@ import net.minecraft.util.Mth;
  *
  * @param minRoll minimum affix roll in percent of Apotheosis' standard maximum (0-100); ignored for fixed effects
  */
-public record AffixRequirement(ResourceLocation affixId, int minRoll) {
+public record AffixRequirement(Identifier affixId, int minRoll) {
     public AffixRequirement {
         minRoll = Mth.clamp(minRoll, 0, 100);
     }

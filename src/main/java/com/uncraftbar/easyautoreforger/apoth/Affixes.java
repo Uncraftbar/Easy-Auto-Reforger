@@ -9,16 +9,17 @@ import dev.shadowsoffire.apotheosis.affix.AffixType;
 import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
 import dev.shadowsoffire.apotheosis.socket.SocketHelper;
 import dev.shadowsoffire.apotheosis.tiers.WorldTier;
-import dev.shadowsoffire.placebo.reload.DynamicHolder;
+import dev.shadowsoffire.placebo.dynreg.DynamicHolder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.neoforged.neoforge.common.util.AttributeTooltipContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,7 +34,7 @@ public final class Affixes {
     private Affixes() {}
 
     /** An affix found on an item. {@code level} is Apotheosis' affix level: 0..1 for reforged items. */
-    public record AffixRoll(ResourceLocation id, float level, boolean levelIndependent) {
+    public record AffixRoll(Identifier id, float level, boolean levelIndependent) {
         public int percent() {
             return Math.round(level * 100F);
         }
@@ -47,7 +48,7 @@ public final class Affixes {
      * @param effect    what it does at a 50% roll, with Apotheosis' [min - max] range, or null
      * @param neverWith affixes it can never roll together with
      */
-    public record LibraryEntry(ResourceLocation id, Component name, Component suffix, String type, Component typeName,
+    public record LibraryEntry(Identifier id, Component name, Component suffix, String type, Component typeName,
                                boolean possible, @Nullable Component effect, boolean levelIndependent,
                                List<Component> neverWith, String searchText) {}
 
@@ -58,7 +59,7 @@ public final class Affixes {
         Player player = Minecraft.getInstance().player;
         List<LibraryEntry> entries = new ArrayList<>();
         for (Affix affix : AffixRegistry.INSTANCE.getValues()) {
-            ResourceLocation id = AffixRegistry.INSTANCE.getKey(affix);
+            Identifier id = AffixRegistry.INSTANCE.getKey(affix);
             if (id == null) continue;
             boolean possible = context != null && canRoll(affix, context, player);
             Component effect = possible ? preview(id, 0.5F, context) : null;
@@ -87,7 +88,7 @@ public final class Affixes {
     }
 
     /** True if the roll does not change what the affix does (fixed effects), for the context item and rarity. */
-    public static boolean isLevelIndependent(ResourceLocation id, ReforgeContext context) {
+    public static boolean isLevelIndependent(Identifier id, ReforgeContext context) {
         Affix affix = get(id);
         if (affix == null || context.rarity() == null) return false;
         try {
@@ -106,21 +107,21 @@ public final class Affixes {
     }
 
     @Nullable
-    static Affix get(@Nullable ResourceLocation id) {
+    static Affix get(@Nullable Identifier id) {
         return id == null ? null : AffixRegistry.INSTANCE.getValue(id);
     }
 
-    public static boolean exists(ResourceLocation id) {
+    public static boolean exists(Identifier id) {
         return get(id) != null;
     }
 
     /** Prefix name of an affix ("Violent"), or its id path if the affix is unknown or not loaded yet. */
-    public static Component displayName(ResourceLocation id) {
+    public static Component displayName(Identifier id) {
         Affix affix = get(id);
         return affix == null ? Component.literal(id.getPath()) : affix.getName(true);
     }
 
-    public static Component typeName(ResourceLocation id) {
+    public static Component typeName(Identifier id) {
         Affix affix = get(id);
         return affix == null ? Component.empty() : typeName(affix.definition().type());
     }
@@ -130,7 +131,7 @@ public final class Affixes {
     }
 
     /** True if Apotheosis could put this affix on the context item at the context rarity for this player. */
-    public static boolean canRoll(ResourceLocation id, ReforgeContext context) {
+    public static boolean canRoll(Identifier id, ReforgeContext context) {
         Affix affix = get(id);
         return affix != null && canRoll(affix, context, Minecraft.getInstance().player);
     }
@@ -150,19 +151,19 @@ public final class Affixes {
 
     /** {@code stat}, {@code basic_effect} or {@code ability}; null for unknown affixes. */
     @Nullable
-    public static String typeKey(ResourceLocation id) {
+    public static String typeKey(Identifier id) {
         AffixType type = type(id);
         return type == null ? null : type.getSerializedName();
     }
 
     @Nullable
-    static AffixType type(ResourceLocation id) {
+    static AffixType type(Identifier id) {
         Affix affix = get(id);
         return affix == null ? null : affix.definition().type();
     }
 
     /** False if Apotheosis declares the two affixes mutually exclusive (they can never roll together). */
-    public static boolean compatible(ResourceLocation first, ResourceLocation second) {
+    public static boolean compatible(Identifier first, Identifier second) {
         Affix a = get(first);
         Affix b = get(second);
         if (a == null || b == null || a == b) return true;
@@ -171,7 +172,7 @@ public final class Affixes {
 
     /** The affix with this id on the stack, or null if it is not there. */
     @Nullable
-    public static AffixRoll find(ItemStack stack, ResourceLocation id) {
+    public static AffixRoll find(ItemStack stack, Identifier id) {
         for (Map.Entry<DynamicHolder<Affix>, AffixInstance> entry : AffixHelper.getAffixes(stack).entrySet()) {
             if (!id.equals(entry.getKey().getId())) continue;
             AffixInstance instance = entry.getValue();
@@ -231,7 +232,7 @@ public final class Affixes {
      * Augmenting Table (value plus [min - max] bounds). Null if it cannot be shown.
      */
     @Nullable
-    public static Component preview(ResourceLocation id, float level, ReforgeContext context) {
+    public static Component preview(Identifier id, float level, ReforgeContext context) {
         Affix affix = get(id);
         Minecraft minecraft = Minecraft.getInstance();
         if (affix == null || context.rarity() == null || minecraft.level == null) return null;
@@ -241,7 +242,7 @@ public final class Affixes {
             AffixInstance instance = new AffixInstance(AffixRegistry.INSTANCE.holder(affix), level,
                 RarityRegistry.INSTANCE.holder(context.rarity()), stack);
             AttributeTooltipContext tooltipContext = AttributeTooltipContext.of(minecraft.player,
-                Item.TooltipContext.of(minecraft.level), TooltipFlag.Default.NORMAL);
+                Item.TooltipContext.of(minecraft.level), TooltipDisplay.DEFAULT, TooltipFlag.NORMAL);
             return instance.getAugmentingText(tooltipContext);
         } catch (RuntimeException exception) {
             EasyAutoReforgerMod.LOGGER.debug("Could not preview affix {}", id, exception);

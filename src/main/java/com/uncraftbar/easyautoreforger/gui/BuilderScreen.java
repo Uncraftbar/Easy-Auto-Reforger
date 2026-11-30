@@ -12,7 +12,7 @@ import com.uncraftbar.easyautoreforger.filter.AffixRequirement;
 import com.uncraftbar.easyautoreforger.filter.ChoiceScope;
 import com.uncraftbar.easyautoreforger.filter.TargetBuild;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
@@ -21,7 +21,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
@@ -189,16 +189,14 @@ public class BuilderScreen extends Screen {
         if (!presets.contains(working.maxRerolls())) presets.add(0, working.maxRerolls());
         addRenderableWidget(CycleButton.<Integer>builder(value -> value == 0
                 ? Component.translatable("gui.easyautoreforger.config.max_rerolls.none")
-                : Component.literal(String.valueOf(value)))
+                : Component.literal(String.valueOf(value)), working.maxRerolls())
             .withValues(presets)
-            .withInitialValue(working.maxRerolls())
             .withTooltip(value -> Tooltip.create(Component.translatable("gui.easyautoreforger.config.max_rerolls.tooltip")))
             .create(left, y, quarter, GuiTheme.CONTROL_HEIGHT, Component.translatable("gui.easyautoreforger.config.max_rerolls"),
                 (button, value) -> working.setMaxRerolls(value)));
 
-        addRenderableWidget(CycleButton.<ChoiceScope>builder(ChoiceScope::label)
+        addRenderableWidget(CycleButton.<ChoiceScope>builder(ChoiceScope::label, working.choiceScope())
             .withValues(ChoiceScope.values())
-            .withInitialValue(working.choiceScope())
             .withTooltip(value -> Tooltip.create(value.tooltip()))
             .create(left + quarter + GuiTheme.GAP, y, quarter, GuiTheme.CONTROL_HEIGHT,
                 Component.translatable("gui.easyautoreforger.config.scope"),
@@ -283,7 +281,7 @@ public class BuilderScreen extends Screen {
         setInitialFocus(searchBox);
     }
 
-    private void initAffixEditor(ResourceLocation id) {
+    private void initAffixEditor(Identifier id) {
         AffixRequirement requirement = requirement(id);
         if (requirement == null) return;
         boolean fixed = Affixes.isLevelIndependent(id, context);
@@ -348,7 +346,7 @@ public class BuilderScreen extends Screen {
     }
 
     @Nullable
-    private AffixRequirement requirement(ResourceLocation id) {
+    private AffixRequirement requirement(Identifier id) {
         for (AffixRequirement requirement : build().affixes()) {
             if (requirement.affixId().equals(id)) return requirement;
         }
@@ -418,7 +416,7 @@ public class BuilderScreen extends Screen {
         oddsLine = oddsText();
     }
 
-    private void describeAffix(ResourceLocation id) {
+    private void describeAffix(Identifier id) {
         AffixRequirement requirement = requirement(id);
         Affixes.LibraryEntry entry = library.stream().filter(candidate -> candidate.id().equals(id)).findFirst().orElse(null);
         detailLines.add(Affixes.displayName(id).copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
@@ -562,31 +560,31 @@ public class BuilderScreen extends Screen {
     // --- rendering -----------------------------------------------------------------------------
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (rebuildPending) {
             rebuildPending = false;
             rebuildWidgets();
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 
         boolean dirty = !normalized(working).sameAs(normalized(original));
         Component renderedTitle = dirty ? title.copy().append(Component.literal(" *").withStyle(ChatFormatting.GOLD)) : title;
 
         if (!builderMode()) {
-            graphics.drawString(font, renderedTitle, panel.innerLeft(), panel.y() + 8, GuiTheme.TEXT, false);
-            graphics.drawString(font, Component.translatable("gui.easyautoreforger.overview.hint"), panel.innerLeft(),
+            graphics.text(font, renderedTitle, panel.innerLeft(), panel.y() + 8, GuiTheme.TEXT, false);
+            graphics.text(font, Component.translatable("gui.easyautoreforger.overview.hint"), panel.innerLeft(),
                 panel.y() + 20, GuiTheme.MUTED, false);
             if (working.builds().stream().noneMatch(TargetBuild::isValid)) {
-                graphics.drawCenteredString(font, Component.translatable("gui.easyautoreforger.overview.empty"),
+                graphics.centeredText(font, Component.translatable("gui.easyautoreforger.overview.empty"),
                     panel.x() + panel.width() / 2, (paneTop + paneBottom) / 2, GuiTheme.MUTED);
             }
             return;
         }
 
-        graphics.renderItem(context.input(), panel.innerLeft(), panel.y() + 6);
-        graphics.drawString(font, renderedTitle, panel.innerLeft() + 20, panel.y() + 6, GuiTheme.TEXT, false);
+        graphics.item(context.input(), panel.innerLeft(), panel.y() + 6);
+        graphics.text(font, renderedTitle, panel.innerLeft() + 20, panel.y() + 6, GuiTheme.TEXT, false);
         int tabsLeft = panel.innerRight() - (buildsHere().size() + 2) * 16 - 10;
-        graphics.drawString(font, BuildList.ellipsize(font, context.describe(), tabsLeft - panel.innerLeft() - 20),
+        graphics.text(font, BuildList.ellipsize(font, context.describe(), tabsLeft - panel.innerLeft() - 20),
             panel.innerLeft() + 20, panel.y() + 17, GuiTheme.MUTED, false);
 
         // Right pane text (details / "section full"), wrapped above the pane's buttons.
@@ -601,25 +599,25 @@ public class BuilderScreen extends Screen {
                 }
                 for (FormattedCharSequence wrapped : font.split(FormattedText.composite(line), rightWidth - 4)) {
                     if (y + 9 > textBottom - 2) break;
-                    graphics.drawString(font, wrapped, rightX, y, GuiTheme.TEXT, false);
+                    graphics.text(font, wrapped, rightX, y, GuiTheme.TEXT, false);
                     y += 10;
                 }
             }
         } else if (searchBox != null && searchBox.getValue().isEmpty()) {
-            graphics.drawString(font, searchHint, searchBox.getX() + 4, searchBox.getY() + 5, GuiTheme.FAINT, false);
+            graphics.text(font, searchHint, searchBox.getX() + 4, searchBox.getY() + 5, GuiTheme.FAINT, false);
         }
         if (libraryList != null && libraryList.isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("gui.easyautoreforger.library.nothing"),
+            graphics.centeredText(font, Component.translatable("gui.easyautoreforger.library.nothing"),
                 rightX + rightWidth / 2, paneTop + 40, GuiTheme.MUTED);
         }
 
         Component cost = Component.translatable("gui.easyautoreforger.build.cost", context.rerollCost().materials(),
             context.materialName(), context.rerollCost().sigils(), context.rerollCost().levels());
-        graphics.drawString(font, BuildList.ellipsize(font, cost, panel.innerWidth()), panel.innerLeft(), paneBottom + 4,
+        graphics.text(font, BuildList.ellipsize(font, cost, panel.innerWidth()), panel.innerLeft(), paneBottom + 4,
             GuiTheme.MUTED, false);
         List<FormattedCharSequence> odds = font.split(oddsLine, panel.innerWidth());
         for (int line = 0; line < Math.min(2, odds.size()); line++) {
-            graphics.drawString(font, odds.get(line), panel.innerLeft(), paneBottom + 15 + line * 10, GuiTheme.TEXT, false);
+            graphics.text(font, odds.get(line), panel.innerLeft(), paneBottom + 15 + line * 10, GuiTheme.TEXT, false);
         }
     }
 
@@ -634,9 +632,9 @@ public class BuilderScreen extends Screen {
     private void onSave() {
         ReforgeAutomation.INSTANCE.applySettings(normalized(working));
         if (minecraft != null && minecraft.player != null) {
-            minecraft.player.displayClientMessage(Component.translatable("chat.easyautoreforger.prefix")
+            minecraft.player.sendSystemMessage(Component.translatable("chat.easyautoreforger.prefix")
                 .withStyle(ChatFormatting.DARK_AQUA).append(" ")
-                .append(Component.translatable("gui.easyautoreforger.config.saved").withStyle(ChatFormatting.GREEN)), false);
+                .append(Component.translatable("gui.easyautoreforger.config.saved").withStyle(ChatFormatting.GREEN)));
         }
         onClose();
     }

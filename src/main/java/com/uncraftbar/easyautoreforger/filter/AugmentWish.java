@@ -1,6 +1,6 @@
 package com.uncraftbar.easyautoreforger.filter;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -13,12 +13,12 @@ import java.util.Objects;
  * affix of the same type.
  */
 public final class AugmentWish {
-    private final ResourceLocation categoryId;
-    private final ResourceLocation rarityId;
+    private final Identifier categoryId;
+    private final Identifier rarityId;
     private final String type;
     private final List<AffixRequirement> wanted = new ArrayList<>();
 
-    public AugmentWish(ResourceLocation categoryId, ResourceLocation rarityId, String type) {
+    public AugmentWish(Identifier categoryId, Identifier rarityId, String type) {
         this.categoryId = categoryId;
         this.rarityId = rarityId;
         this.type = type;
@@ -29,11 +29,11 @@ public final class AugmentWish {
         wanted.addAll(other.wanted);
     }
 
-    public ResourceLocation categoryId() {
+    public Identifier categoryId() {
         return categoryId;
     }
 
-    public ResourceLocation rarityId() {
+    public Identifier rarityId() {
         return rarityId;
     }
 
@@ -45,16 +45,16 @@ public final class AugmentWish {
         return wanted;
     }
 
-    public boolean isFor(ResourceLocation category, ResourceLocation rarity, String affixType) {
+    public boolean isFor(Identifier category, Identifier rarity, String affixType) {
         return categoryId.equals(category) && rarityId.equals(rarity) && type.equals(affixType);
     }
 
-    public boolean has(ResourceLocation affixId) {
+    public boolean has(Identifier affixId) {
         return wanted.stream().anyMatch(requirement -> requirement.affixId().equals(affixId));
     }
 
     @Nullable
-    public AffixRequirement get(ResourceLocation affixId) {
+    public AffixRequirement get(Identifier affixId) {
         return wanted.stream().filter(requirement -> requirement.affixId().equals(affixId)).findFirst().orElse(null);
     }
 
@@ -68,7 +68,7 @@ public final class AugmentWish {
         wanted.add(requirement);
     }
 
-    public void remove(ResourceLocation affixId) {
+    public void remove(Identifier affixId) {
         wanted.removeIf(requirement -> requirement.affixId().equals(affixId));
     }
 

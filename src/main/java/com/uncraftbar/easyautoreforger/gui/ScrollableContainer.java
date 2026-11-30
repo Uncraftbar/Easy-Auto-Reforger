@@ -1,10 +1,10 @@
 package com.uncraftbar.easyautoreforger.gui;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -57,7 +57,7 @@ public class ScrollableContainer extends AbstractWidget {
     }
 
     @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         if (this.visible) {
             // Set up scissor to clip widgets that are outside the visible area
             guiGraphics.enableScissor(
@@ -71,13 +71,13 @@ public class ScrollableContainer extends AbstractWidget {
             for (AbstractWidget widget : widgets) {
                 if (isChildVisible(widget)) {
                     // Apply scroll offset by translating the graphics context
-                    guiGraphics.pose().pushPose();
-                    guiGraphics.pose().translate(0, -scrollOffset, 0);
+                    guiGraphics.pose().pushMatrix();
+                    guiGraphics.pose().translate(0, -scrollOffset);
                     
                     // Render widget with adjusted mouse coordinates
-                    widget.render(guiGraphics, mouseX, mouseY + scrollOffset, partialTick);
+                    widget.extractRenderState(guiGraphics, mouseX, mouseY + scrollOffset, partialTick);
                     
-                    guiGraphics.pose().popPose();
+                    guiGraphics.pose().popMatrix();
                 }
             }
             
@@ -125,25 +125,26 @@ public class ScrollableContainer extends AbstractWidget {
         return false;
     }
     
+    /** The same mouse event in content coordinates (shifted by the scroll offset). */
+    private MouseButtonEvent scrolled(MouseButtonEvent event) {
+        return new MouseButtonEvent(event.x(), event.y() + scrollOffset, event.buttonInfo());
+    }
+
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (this.isHovered) {
             // Check for scrollbar interaction
-            if (contentHeight > height && mouseX >= getX() + width - scrollBarWidth && mouseX <= getX() + width) {
+            if (contentHeight > height && event.x() >= getX() + width - scrollBarWidth && event.x() <= getX() + width) {
                 isDraggingScrollbar = true;
                 return true;
             }
             
-            // Check for child widget interaction
-            double adjustedMouseY = mouseY + scrollOffset;
+            // Check for child widget interaction, with the mouse position adjusted for scrolling
+            MouseButtonEvent adjusted = scrolled(event);
             for (AbstractWidget widget : widgets) {
-                if (isChildVisible(widget)) {
-                    // Adjust mouse position for scrolling before checking child
-                    if (widget.isMouseOver(mouseX, adjustedMouseY)) {
-                        if (widget.mouseClicked(mouseX, adjustedMouseY, button)) {
-                            return true;
-                        }
-                    }
+                if (isChildVisible(widget) && widget.isMouseOver(adjusted.x(), adjusted.y())
+                        && widget.mouseClicked(adjusted, doubleClick)) {
+                    return true;
                 }
             }
         }
@@ -152,11 +153,11 @@ public class ScrollableContainer extends AbstractWidget {
     }
     
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (isDraggingScrollbar) {
             if (contentHeight > height) {
                 // Calculate new scroll position based on drag
-                float scrollPercent = (float)(mouseY - getY()) / height;
+                float scrollPercent = (float)(event.y() - getY()) / height;
                 scrollOffset = (int)((contentHeight - height) * scrollPercent);
                 scrollOffset = Math.max(0, Math.min(contentHeight - height, scrollOffset));
                 return true;
@@ -164,12 +165,11 @@ public class ScrollableContainer extends AbstractWidget {
         }
         
         // Check if any child widget wants to handle the drag
-        double adjustedMouseY = mouseY + scrollOffset;
+        MouseButtonEvent adjusted = scrolled(event);
         for (AbstractWidget widget : widgets) {
-            if (isChildVisible(widget) && widget.isMouseOver(mouseX, adjustedMouseY)) {
-                if (widget.mouseDragged(mouseX, adjustedMouseY, button, dragX, dragY)) {
-                    return true;
-                }
+            if (isChildVisible(widget) && widget.isMouseOver(adjusted.x(), adjusted.y())
+                    && widget.mouseDragged(adjusted, dragX, dragY)) {
+                return true;
             }
         }
         
@@ -177,30 +177,24 @@ public class ScrollableContainer extends AbstractWidget {
     }
     
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         if (isDraggingScrollbar) {
             isDraggingScrollbar = false;
             return true;
         }
         
         // Check if any child widget wants to handle the release
-        double adjustedMouseY = mouseY + scrollOffset;
+        MouseButtonEvent adjusted = scrolled(event);
         for (AbstractWidget widget : widgets) {
-            if (isChildVisible(widget)) {
-                if (widget.mouseReleased(mouseX, adjustedMouseY, button)) {
-                    return true;
-                }
+            if (isChildVisible(widget) && widget.mouseReleased(adjusted)) {
+                return true;
             }
         }
         
         return false;
     }
-      /**
-     * Custom rendering method that can be called from the parent screen
-     */
-    public void customRender(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderWidget(guiGraphics, mouseX, mouseY, partialTick);
-    }    @Override
+
+    @Override
     protected void updateWidgetNarration(NarrationElementOutput narrationOutput) {
         // Minimal narration for the container
         narrationOutput.add(NarratedElementType.TITLE, Component.translatable("narration.easyautoreforger.scrollable_container"));

@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -306,7 +306,7 @@ public final class ReforgeAutomation {
     private void putBackThenStop(Component reason) {
         putBackReason = reason;
         phase = Phase.AWAIT_PUT_BACK;
-        if (!ResyncClicks.send(containerId, ReforgeTable.INPUT_SLOT, 0, ClickType.PICKUP, ItemStack.EMPTY)) {
+        if (!ResyncClicks.send(containerId, ReforgeTable.INPUT_SLOT, 0, ContainerInput.PICKUP, ItemStack.EMPTY)) {
             stop(Component.translatable("chat.easyautoreforger.stopped.no_connection"), true);
         }
     }
@@ -364,8 +364,8 @@ public final class ReforgeAutomation {
         // The take uses the menu's real state id and no client prediction: the server answers with a few
         // slot updates. The put-back forces a full resync, which tells us the round is done.
         boolean sent = ResyncClicks.sendWithStateId(containerId, table.menu().getStateId(), ReforgeTable.FIRST_CHOICE_SLOT, 0,
-                ClickType.PICKUP, ItemStack.EMPTY)
-            && ResyncClicks.send(containerId, ReforgeTable.INPUT_SLOT, 0, ClickType.PICKUP, ItemStack.EMPTY);
+                ContainerInput.PICKUP, ItemStack.EMPTY)
+            && ResyncClicks.send(containerId, ReforgeTable.INPUT_SLOT, 0, ContainerInput.PICKUP, ItemStack.EMPTY);
         if (!sent) {
             stop(Component.translatable("chat.easyautoreforger.stopped.no_connection"), true);
             return;

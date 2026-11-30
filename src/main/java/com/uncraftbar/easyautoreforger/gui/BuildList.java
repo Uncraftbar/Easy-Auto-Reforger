@@ -4,12 +4,13 @@ import com.uncraftbar.easyautoreforger.apoth.Affixes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,26 +32,27 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
     public record AddAffix(String type) implements Focus {}
 
     /** Adjust or remove a chosen affix. */
-    public record EditAffix(ResourceLocation id) implements Focus {}
+    public record EditAffix(Identifier id) implements Focus {}
 
     public record EditSockets() implements Focus {}
 
     /** Augmenting: the affix on the item that gets rerolled. */
-    public record ReplaceAffix(ResourceLocation id) implements Focus {}
+    public record ReplaceAffix(Identifier id) implements Focus {}
 
     private final Font font;
     private final Consumer<Focus> onSelect;
 
     public BuildList(Minecraft minecraft, int x, int y, int width, int height, Consumer<Focus> onSelect) {
         super(minecraft, width, height, y, ROW_HEIGHT);
-        setX(x);
+        updateSizeAndPosition(width, height, x, y);
+        centerListVertically = false;
         this.font = minecraft.font;
         this.onSelect = onSelect;
     }
 
     /** Replaces the rows and selects the row for {@code focus} without calling back. */
     public void setRows(List<Row> rows, @Nullable Focus focus) {
-        double scroll = getScrollAmount();
+        double scroll = scrollAmount();
         clearEntries();
         Row selected = null;
         for (Row row : rows) {
@@ -67,20 +69,20 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
     }
 
     @Override
-    protected int getScrollbarPosition() {
+    protected int scrollBarX() {
         return getX() + width - 7;
     }
 
     /** Thin accent frame instead of vanilla's white box with a black fill. */
     @Override
-    protected void renderSelection(GuiGraphics graphics, int top, int width, int height, int outerColor, int innerColor) {
-        int left = getX() + (this.width - width) / 2;
-        int right = getX() + (this.width + width) / 2;
-        graphics.fill(left, top - 2, right, top + height + 2, 0x2850C878);
-        graphics.fill(left, top - 2, right, top - 1, GuiTheme.ACCENT);
-        graphics.fill(left, top + height + 1, right, top + height + 2, GuiTheme.ACCENT);
-        graphics.fill(left, top - 2, left + 1, top + height + 2, GuiTheme.ACCENT);
-        graphics.fill(right - 1, top - 2, right, top + height + 2, GuiTheme.ACCENT);
+    protected void extractSelection(GuiGraphicsExtractor graphics, Row entry, int outlineColor) {
+        selectionFrame(graphics, entry.getX(), entry.getY(), entry.getX() + entry.getWidth(), entry.getY() + entry.getHeight());
+    }
+
+    /** The selected row of the builder lists: a faint accent fill with a 1 px accent frame. */
+    static void selectionFrame(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom) {
+        graphics.fill(left, top, right, bottom, 0x2850C878);
+        GuiTheme.outline(graphics, left, top, right, bottom, GuiTheme.ACCENT);
     }
 
     @Override
@@ -102,7 +104,7 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
         abstract Focus focus();
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             return focus() != null;
         }
     }
@@ -111,11 +113,11 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
         return new SectionRow(title, count);
     }
 
-    public Row chosen(ResourceLocation id, Component status, @Nullable Component effect) {
+    public Row chosen(Identifier id, Component status, @Nullable Component effect) {
         return new ChosenRow(id, status, effect, new EditAffix(id));
     }
 
-    public Row chosen(ResourceLocation id, Component status, @Nullable Component effect, Focus focus) {
+    public Row chosen(Identifier id, Component status, @Nullable Component effect, Focus focus) {
         return new ChosenRow(id, status, effect, focus);
     }
 
@@ -146,12 +148,15 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
-                           int mouseX, int mouseY, boolean hovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
+            int left = getContentX();
+            int top = getContentY();
+            int width = getContentWidth();
+            int height = getContentHeight();
             int countWidth = count == null ? 0 : font.width(count) + 8;
-            graphics.drawString(font, ellipsize(font, title, width - 6 - countWidth), left + 2, top + 9, GuiTheme.TEXT, false);
+            graphics.text(font, ellipsize(font, title, width - 6 - countWidth), left + 2, top + 9, GuiTheme.TEXT, false);
             if (count != null) {
-                graphics.drawString(font, count, left + width - 4 - font.width(count), top + 9, GuiTheme.MUTED, false);
+                graphics.text(font, count, left + width - 4 - font.width(count), top + 9, GuiTheme.MUTED, false);
             }
             graphics.fill(left + 2, top + 19, left + width - 4, top + 20, 0x50FFFFFF);
         }
@@ -163,12 +168,12 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
     }
 
     private final class ChosenRow extends Row {
-        private final ResourceLocation id;
+        private final Identifier id;
         private final Component status;
         @Nullable private final Component effect;
         private final Focus focus;
 
-        ChosenRow(ResourceLocation id, Component status, @Nullable Component effect, Focus focus) {
+        ChosenRow(Identifier id, Component status, @Nullable Component effect, Focus focus) {
             this.id = id;
             this.status = status;
             this.effect = effect;
@@ -181,15 +186,18 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
-                           int mouseX, int mouseY, boolean hovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
+            int left = getContentX();
+            int top = getContentY();
+            int width = getContentWidth();
+            int height = getContentHeight();
             if (hovering) graphics.fill(left, top - 1, left + width, top + height - 1, 0x18FFFFFF);
             int statusWidth = font.width(status) + 6;
-            graphics.drawString(font, ellipsize(font, Affixes.displayName(id), width - 6 - statusWidth), left + 2, top + 1,
+            graphics.text(font, ellipsize(font, Affixes.displayName(id), width - 6 - statusWidth), left + 2, top + 1,
                 0xFFFFFFFF, false);
-            graphics.drawString(font, status, left + width - 4 - font.width(status), top + 1, GuiTheme.WARNING, false);
+            graphics.text(font, status, left + width - 4 - font.width(status), top + 1, GuiTheme.WARNING, false);
             if (effect != null) {
-                graphics.drawString(font, ellipsize(font, effect, width - 6), left + 2, top + 11, GuiTheme.MUTED, false);
+                graphics.text(font, ellipsize(font, effect, width - 6), left + 2, top + 11, GuiTheme.MUTED, false);
             }
         }
 
@@ -214,10 +222,13 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
-                           int mouseX, int mouseY, boolean hovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
+            int left = getContentX();
+            int top = getContentY();
+            int width = getContentWidth();
+            int height = getContentHeight();
             if (hovering) graphics.fill(left, top - 1, left + width, top + height - 1, 0x18FFFFFF);
-            graphics.drawString(font, label, left + 2, top + 6, GuiTheme.ACCENT, false);
+            graphics.text(font, label, left + 2, top + 6, GuiTheme.ACCENT, false);
         }
 
         @Override
@@ -241,11 +252,14 @@ public class BuildList extends ObjectSelectionList<BuildList.Row> {
         }
 
         @Override
-        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
-                           int mouseX, int mouseY, boolean hovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
+            int left = getContentX();
+            int top = getContentY();
+            int width = getContentWidth();
+            int height = getContentHeight();
             if (hovering) graphics.fill(left, top - 1, left + width, top + height - 1, 0x18FFFFFF);
-            graphics.drawString(font, ellipsize(font, line, width - 6), left + 2, top + 1, 0xFFFFFFFF, false);
-            graphics.drawString(font, ellipsize(font, hint, width - 6), left + 2, top + 11, GuiTheme.MUTED, false);
+            graphics.text(font, ellipsize(font, line, width - 6), left + 2, top + 1, 0xFFFFFFFF, false);
+            graphics.text(font, ellipsize(font, hint, width - 6), left + 2, top + 11, GuiTheme.MUTED, false);
         }
 
         @Override

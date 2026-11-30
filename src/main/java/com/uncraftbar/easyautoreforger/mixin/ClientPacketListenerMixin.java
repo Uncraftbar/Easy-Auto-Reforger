@@ -18,7 +18,7 @@ public abstract class ClientPacketListenerMixin {
      */
     @Inject(method = "handleContainerContent", at = @At("TAIL"))
     private void easyAutoReforger$afterContainerContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
-        ReforgeAutomation.INSTANCE.onContainerContent(packet.getContainerId());
-        AugmentAutomation.INSTANCE.onContainerContent(packet.getContainerId());
+        ReforgeAutomation.INSTANCE.onContainerContent(packet.containerId());
+        AugmentAutomation.INSTANCE.onContainerContent(packet.containerId());
     }
 }

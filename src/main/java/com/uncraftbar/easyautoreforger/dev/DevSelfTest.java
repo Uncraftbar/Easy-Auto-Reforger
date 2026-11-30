@@ -24,21 +24,21 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -79,7 +79,8 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     private static final String SIGIL = "apotheosis:sigil_of_rebirth";
 
     private final String mode;
-    private final Minecraft minecraft = Minecraft.getInstance();
+    /** Set on the first client tick: since 26.1 mods are constructed before the Minecraft instance exists. */
+    private Minecraft minecraft;
     private final List<Step> steps = new ArrayList<>();
     private final List<String> report = new ArrayList<>();
     private int stepIndex;
@@ -96,9 +97,9 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     private Screen reforgingScreen;
 
     // Scenario state.
-    private ResourceLocation categoryId;
-    private ResourceLocation rarityId;
-    private ResourceLocation likelyAffix;
+    private Identifier categoryId;
+    private Identifier rarityId;
+    private Identifier likelyAffix;
     private int likelyMinRoll;
     private int materialsBefore;
     private int sigilsBefore;
@@ -106,7 +107,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     private int augmentRerolls;
     private int augmentBadRerolls;
     private int sigilsBeforeAugment;
-    private ResourceLocation augmentWanted;
+    private Identifier augmentWanted;
     private Screen augmentingScreen;
     private static final BlockPos AUGMENTER = new BlockPos(-2, -60, 0);
     private int materialsChangedAt = -1;
@@ -137,6 +138,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     @SubscribeEvent
     public void onClientTick(ClientTickEvent.Post event) {
         if (finished) return;
+        if (minecraft == null) minecraft = Minecraft.getInstance();
         if (stepIndex >= steps.size()) {
             finish();
             return;
@@ -176,7 +178,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     }
 
     @Override
-    public void onRerolled(ResourceLocation from, ResourceLocation to, float level) {
+    public void onRerolled(Identifier from, Identifier to, float level) {
         augmentRerolls++;
         if (from.equals(to)) augmentBadRerolls++;
     }
@@ -204,11 +206,11 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
             if (!(minecraft.screen instanceof TitleScreen) || stepTicks < 40) return false;
             deleteOldWorld();
             minecraft.createWorldOpenFlows().createFreshLevel(WORLD,
-                new LevelSettings(WORLD, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(),
-                    WorldDataConfiguration.DEFAULT),
+                new LevelSettings(WORLD, GameType.CREATIVE, new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false),
+                    true, WorldDataConfiguration.DEFAULT),
                 new WorldOptions(20261130L, false, false),
-                registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
-                    .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+                registries -> registries.lookupOrThrow(Registries.WORLD_PRESET)
+                    .getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
                 new TitleScreen());
             return true;
         });
@@ -219,13 +221,13 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
             }
             // Keep the "move with WASD" tutorial toast from covering the screenshots.
             minecraft.getTutorial().setStep(TutorialSteps.NONE);
-            minecraft.getToasts().clear();
+            minecraft.getToastManager().clear();
             return true;
         });
         step("set up table", 200, () -> {
-            String name = minecraft.player.getGameProfile().getName();
+            String name = minecraft.player.getGameProfile().name();
             serverCommands(
-                "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "time set day",
+                "gamerule advance_time false", "gamerule advance_weather false", "time set day",
                 "tp " + name + " 0.5 -60 0.5 -90 30",
                 "setblock " + pos(TABLE) + " apotheosis:reforging_table",
                 tableInventory(64, 64),
@@ -252,7 +254,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
                 for (int slot = ReforgeTable.FIRST_CHOICE_SLOT + ReforgeTable.CHOICE_COUNT; slot < menu.slots.size(); slot++) {
                     if (menu.getSlot(slot).getItem().is(Items.DIAMOND_SWORD)) {
                         // Normal vanilla click path, with client prediction, like a player would do it.
-                        minecraft.gameMode.handleInventoryMouseClick(menu.containerId, slot, 0, ClickType.QUICK_MOVE, minecraft.player);
+                        minecraft.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE, minecraft.player);
                         break;
                     }
                 }
@@ -270,7 +272,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
 
         step("impossible filter is refused", 20, () -> {
             ReforgeAutomation.INSTANCE.applySettings(settings(5, ChoiceScope.ANY,
-                build(ResourceLocation.parse("apotheosis:armor/attribute/ironforged"), 0)));
+                build(Identifier.parse("apotheosis:armor/attribute/ironforged"), 0)));
             ReforgeAutomation.INSTANCE.start();
             check("start() refuses a filter that cannot roll on a sword", !ReforgeAutomation.INSTANCE.isRunning());
             return true;
@@ -301,7 +303,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
             check("found a likely affix", likelyAffix != null);
 
             // More ability affixes than the rarity can roll must be caught up front.
-            List<ResourceLocation> abilities = options.stream().filter(option -> option.type().equals("ability"))
+            List<Identifier> abilities = options.stream().filter(option -> option.type().equals("ability"))
                 .limit(3).map(Affixes.LibraryEntry::id).toList();
             if (abilities.size() >= 2) {
                 TargetBuild greedy = new TargetBuild(categoryId, rarityId);
@@ -436,7 +438,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
                 // "+" starts an alternative build: an empty item to fill.
                 builder.children().stream().filter(child -> child instanceof Button button
                         && button.getMessage().getString().equals("+"))
-                    .findFirst().ifPresent(child -> ((Button) child).onPress());
+                    .findFirst().ifPresent(child -> ((Button) child).onPress(new MouseButtonInfo(0, 0)));
             }
             if (stepTicks == 135) screenshot("eartest-7-new-build.png");
             if (stepTicks == 140) minecraft.setScreen(new BuilderScreen(null));
@@ -469,7 +471,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         });
 
         step("a refused reroll puts the sword back", 600, () -> {
-            String name = minecraft.player.getGameProfile().getName();
+            String name = minecraft.player.getGameProfile().name();
             if (stepTicks == 1) serverCommands(tableInventory(64, 64), "xp set " + name + " 0 levels");
             if (stepTicks < 30) return false;
             if (stepTicks == 30) {
@@ -493,7 +495,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         });
 
         step("speed: 50 rerolls in creative", 3000, () -> {
-            String name = minecraft.player.getGameProfile().getName();
+            String name = minecraft.player.getGameProfile().name();
             if (stepTicks == 1) serverCommands("gamemode creative " + name);
             if (stepTicks < 20) return false;
             if (stepTicks == 20) {
@@ -542,10 +544,10 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         });
 
         step("augment: open the augmenting table with the sword", 200, () -> {
-            String name = minecraft.player.getGameProfile().getName();
+            String name = minecraft.player.getGameProfile().name();
             if (stepTicks == 1) {
                 serverCommands("setblock " + pos(AUGMENTER) + " apotheosis:augmenting_table",
-                    "data merge block " + pos(AUGMENTER) + " {inventory:{Size:1,Items:[{Slot:0,id:\"apotheosis:sigil_of_enhancement\",count:64}]}}",
+                    "data merge block " + pos(AUGMENTER) + " {inventory:{stacks:[{id:\"apotheosis:sigil_of_enhancement\",count:64}]}}",
                     "xp set " + name + " 5000 levels");
             }
             if (stepTicks == 25) {
@@ -560,7 +562,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
                 AbstractContainerMenu menu = table.menu();
                 for (int slot = 2; slot < menu.slots.size(); slot++) {
                     if (menu.getSlot(slot).getItem().is(Items.DIAMOND_SWORD)) {
-                        minecraft.gameMode.handleInventoryMouseClick(menu.containerId, slot, 0, ClickType.QUICK_MOVE, minecraft.player);
+                        minecraft.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE, minecraft.player);
                         break;
                     }
                 }
@@ -576,11 +578,11 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         step("augment: impossible wish is refused", 20, () -> {
             AugmentTable table = AugmentTable.of(minecraft.screen);
             ItemStack item = table.item();
-            ResourceLocation target = pickAugmentTarget(item);
+            Identifier target = pickAugmentTarget(item);
             check("picked an affix to reroll (" + target + ")", target != null);
             AugmentAutomation.INSTANCE.setTarget(target);
             // A wish that no reroll of this affix can produce: an affix already on the item.
-            ResourceLocation other = AugmentTable.affixLevels(item).keySet().stream().filter(id -> !id.equals(target)).findFirst().orElseThrow();
+            Identifier other = AugmentTable.affixLevels(item).keySet().stream().filter(id -> !id.equals(target)).findFirst().orElseThrow();
             ReforgeSettings settings = settings(5, ChoiceScope.ANY);
             settings.wishes().add(wish(item, target, other, 0));
             ReforgeAutomation.INSTANCE.applySettings(settings);
@@ -592,13 +594,13 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         step("augment: limit of 3 rerolls", 600, () -> {
             AugmentTable table = AugmentTable.of(minecraft.screen);
             ItemStack item = table.item();
-            ResourceLocation target = AugmentAutomation.INSTANCE.target();
+            Identifier target = AugmentAutomation.INSTANCE.target();
             if (stepTicks == 1) {
                 resetObservations();
                 augmentRerolls = 0;
                 augmentBadRerolls = 0;
                 sigilsBeforeAugment = table.sigilCount();
-                ResourceLocation wanted = topAlternative(item, target);
+                Identifier wanted = topAlternative(item, target);
                 ReforgeSettings settings = settings(3, ChoiceScope.ANY);
                 settings.wishes().add(wish(item, target, wanted, 100)); // a 100% roll practically never happens
                 ReforgeAutomation.INSTANCE.applySettings(settings);
@@ -622,7 +624,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
                 resetObservations();
                 augmentRerolls = 0;
                 ItemStack item = table.item();
-                ResourceLocation target = AugmentAutomation.INSTANCE.target();
+                Identifier target = AugmentAutomation.INSTANCE.target();
                 augmentWanted = topAlternative(item, target);
                 ReforgeSettings settings = settings(200, ChoiceScope.ANY);
                 settings.wishes().add(wish(item, target, augmentWanted, 0));
@@ -649,7 +651,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
             if (stepTicks == 25) screenshot("eartest-9-augment-editor.png");
             if (stepTicks == 30 && minecraft.screen instanceof AugmentScreen editor) {
                 // Pick another affix to reroll: the right side lists what it can become, with chances.
-                ResourceLocation other = AugmentTable.affixLevels(AugmentTable.of(augmentingScreen).item()).keySet().stream()
+                Identifier other = AugmentTable.affixLevels(AugmentTable.of(augmentingScreen).item()).keySet().stream()
                     .filter(id -> !id.equals(AugmentAutomation.INSTANCE.target())).findFirst().orElse(null);
                 if (other != null) editor.children().stream().filter(child -> child instanceof BuildList).findFirst()
                     .ifPresent(child -> ((BuildList) child).setSelected(((BuildList) child).children().stream()
@@ -662,7 +664,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         });
 
         step("augment: a refused reroll stops cleanly", 600, () -> {
-            String name = minecraft.player.getGameProfile().getName();
+            String name = minecraft.player.getGameProfile().name();
             AugmentTable table = AugmentTable.of(minecraft.screen);
             if (stepTicks == 1) serverCommands("xp set " + name + " 0 levels");
             if (stepTicks < 25) return false;
@@ -670,7 +672,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
                 minecraft.player.experienceLevel = 500; // the client thinks it can pay; the server knows better
                 resetObservations();
                 ItemStack item = table.item();
-                ResourceLocation target = pickAugmentTarget(item);
+                Identifier target = pickAugmentTarget(item);
                 AugmentAutomation.INSTANCE.setTarget(target);
                 augmentWanted = topAlternative(item, target);
                 beforeRefusal = item.copy();
@@ -714,20 +716,20 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
 
     /** First affix on the item that has at least one alternative. */
     @Nullable
-    private ResourceLocation pickAugmentTarget(ItemStack item) {
-        for (ResourceLocation id : AugmentTable.affixLevels(item).keySet()) {
+    private Identifier pickAugmentTarget(ItemStack item) {
+        for (Identifier id : AugmentTable.affixLevels(item).keySet()) {
             if (!AugmentTable.alternatives(minecraft.player, item, id).isEmpty()) return id;
         }
         return null;
     }
 
     /** The most likely outcome of rerolling {@code target}. */
-    private ResourceLocation topAlternative(ItemStack item, ResourceLocation target) {
+    private Identifier topAlternative(ItemStack item, Identifier target) {
         return AugmentTable.alternatives(minecraft.player, item, target).entrySet().stream()
             .max(java.util.Map.Entry.comparingByValue()).orElseThrow().getKey();
     }
 
-    private static AugmentWish wish(ItemStack item, ResourceLocation target, ResourceLocation wanted, int minRoll) {
+    private static AugmentWish wish(ItemStack item, Identifier target, Identifier wanted, int minRoll) {
         ReforgeContext context = ReforgeContext.ofItem(item);
         AugmentWish wish = new AugmentWish(context.categoryId(), context.rarityId(), Affixes.typeKey(target));
         wish.put(new AffixRequirement(wanted, minRoll));
@@ -738,7 +740,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         return onServer(() -> serverPlayer().containerMenu.getSlot(slot).getItem().copy());
     }
 
-    private TargetBuild build(ResourceLocation affix, int minRoll) {
+    private TargetBuild build(Identifier affix, int minRoll) {
         TargetBuild build = new TargetBuild(categoryId, rarityId);
         build.put(new AffixRequirement(affix, minRoll));
         return build;
@@ -756,9 +758,10 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         return pos.getX() + " " + pos.getY() + " " + pos.getZ();
     }
 
+    /** Apotheosis 9 stores the table inventory as NeoForge's {@code ItemStacksResourceHandler}: a list of stacks. */
     private static String tableInventory(int materials, int sigils) {
-        return "data merge block " + pos(TABLE) + " {inventory:{Size:2,Items:[{Slot:0,id:\"" + MATERIAL + "\",count:" + materials
-            + "},{Slot:1,id:\"" + SIGIL + "\",count:" + sigils + "}]}}";
+        return "data merge block " + pos(TABLE) + " {inventory:{stacks:[{id:\"" + MATERIAL + "\",count:" + materials
+            + "},{id:\"" + SIGIL + "\",count:" + sigils + "}]}}";
     }
 
     private void serverCommands(String... commands) {
@@ -822,7 +825,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     }
 
     private void screenshot(String name) {
-        Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(), message -> log(message.getString()));
+        Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(), 1, message -> log(message.getString()));
     }
 
     private void deleteOldWorld() {

@@ -1,5 +1,15 @@
 # Easy Auto Reforger - Changelog
 
+## v0.1.0 - NeoForge 26.1.2 (Apotheosis 9.0+)
+
+Port of the 1.21.1 proof of concept below, with the same features for Minecraft 26.1.2.
+
+- Needs Minecraft 26.1.2, NeoForge 26.1.2.x and Apotheosis 9.0 or newer (checked with 9.0.0, 9.0.3 and 9.1.0)
+- Apotheosis 9 no longer sends reforging recipes to clients, so reforge costs are read only from the values the table syncs from the server
+- Augmenting costs still come from Apotheosis' synced config (1 Sigil of Enhancement and the XP of 175 levels by default)
+- Uses the 26.1 click packet; every click is still answered by a full resync from the server, so one reroll still costs one round trip (about 20 per second in singleplayer in the test client)
+- Updated to the 26.1 screen, input and key binding APIs; built for Java 25
+
 ## v0.1.0 - First proof of concept (NeoForge 1.21.1, Apotheosis 8.4+)
 
 - Automates the Apotheosis Reforging Table: rerolls via the cheapest choice until one of the three choices matches your target build

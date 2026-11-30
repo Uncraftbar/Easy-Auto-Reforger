@@ -1,13 +1,13 @@
 package com.uncraftbar.easyautoreforger.gui;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Shared, texture-free visual language for the configuration screens.
  *
  * <p>Keeping colors, spacing and primitive drawing in one class makes the UI
  * straightforward to port: version-specific screens only need to adapt the
- * handful of GuiGraphics calls in this file.</p>
+ * handful of GuiGraphicsExtractor calls in this file.</p>
  */
 public final class GuiTheme {
     public static final int PANEL = 0xF21A1D24;
@@ -30,25 +30,25 @@ public final class GuiTheme {
 
     private GuiTheme() {}
 
-    public static void panel(GuiGraphics graphics, int left, int top, int right, int bottom) {
+    public static void panel(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom) {
         graphics.fill(left - 1, top - 1, right + 1, bottom + 1, 0xB0000000);
         graphics.fill(left, top, right, bottom, PANEL);
         graphics.fill(left, top, left + 3, bottom, ACCENT);
     }
 
-    public static void section(GuiGraphics graphics, int left, int top, int right, int bottom) {
+    public static void section(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom) {
         graphics.fill(left, top, right, bottom, PANEL_ALT);
         outline(graphics, left, top, right, bottom, BORDER);
     }
 
-    public static void card(GuiGraphics graphics, int left, int top, int right, int bottom, boolean hovered,
+    public static void card(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, boolean hovered,
                             boolean enabled) {
         graphics.fill(left, top, right, bottom, hovered ? CARD_HOVER : CARD);
         graphics.fill(left, top, left + 3, bottom, enabled ? ACCENT : FAINT);
         outline(graphics, left, top, right, bottom, hovered ? ACCENT_DIM : BORDER);
     }
 
-    public static void outline(GuiGraphics graphics, int left, int top, int right, int bottom, int color) {
+    public static void outline(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
         graphics.fill(left, top, right, top + 1, color);
         graphics.fill(left, bottom - 1, right, bottom, color);
         graphics.fill(left, top, left + 1, bottom, color);

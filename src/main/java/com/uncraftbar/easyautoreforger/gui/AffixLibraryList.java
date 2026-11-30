@@ -4,10 +4,11 @@ import com.uncraftbar.easyautoreforger.apoth.Affixes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -25,17 +26,18 @@ public class AffixLibraryList extends ObjectSelectionList<AffixLibraryList.Affix
 
     private final Font font;
     private final Consumer<Affixes.LibraryEntry> onPick;
-    @Nullable private ToDoubleFunction<ResourceLocation> rate;
+    @Nullable private ToDoubleFunction<Identifier> rate;
 
     public AffixLibraryList(Minecraft minecraft, int x, int y, int width, int height, Consumer<Affixes.LibraryEntry> onPick) {
         super(minecraft, width, height, y, ROW_HEIGHT);
-        setX(x);
+        updateSizeAndPosition(width, height, x, y);
+        centerListVertically = false;
         this.font = minecraft.font;
         this.onPick = onPick;
     }
 
     /** @param rate chance shown next to each affix (per reforge choice, or per augment reroll); null hides it */
-    public void setEntries(List<Affixes.LibraryEntry> entries, @Nullable ToDoubleFunction<ResourceLocation> rate) {
+    public void setEntries(List<Affixes.LibraryEntry> entries, @Nullable ToDoubleFunction<Identifier> rate) {
         this.rate = rate;
         clearEntries();
         entries.forEach(entry -> addEntry(new AffixRow(entry)));
@@ -52,20 +54,14 @@ public class AffixLibraryList extends ObjectSelectionList<AffixLibraryList.Affix
     }
 
     @Override
-    protected int getScrollbarPosition() {
+    protected int scrollBarX() {
         return getX() + width - 7;
     }
 
     /** Thin accent frame instead of vanilla's white box with a black fill. */
     @Override
-    protected void renderSelection(GuiGraphics graphics, int top, int width, int height, int outerColor, int innerColor) {
-        int left = getX() + (this.width - width) / 2;
-        int right = getX() + (this.width + width) / 2;
-        graphics.fill(left, top - 2, right, top + height + 2, 0x2850C878);
-        graphics.fill(left, top - 2, right, top - 1, GuiTheme.ACCENT);
-        graphics.fill(left, top + height + 1, right, top + height + 2, GuiTheme.ACCENT);
-        graphics.fill(left, top - 2, left + 1, top + height + 2, GuiTheme.ACCENT);
-        graphics.fill(right - 1, top - 2, right, top + height + 2, GuiTheme.ACCENT);
+    protected void extractSelection(GuiGraphicsExtractor graphics, AffixRow entry, int outlineColor) {
+        BuildList.selectionFrame(graphics, entry.getX(), entry.getY(), entry.getX() + entry.getWidth(), entry.getY() + entry.getHeight());
     }
 
     static String percent(double rate) {
@@ -83,20 +79,23 @@ public class AffixLibraryList extends ObjectSelectionList<AffixLibraryList.Affix
         }
 
         @Override
-        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
-                           int mouseX, int mouseY, boolean hovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
+            int left = getContentX();
+            int top = getContentY();
+            int width = getContentWidth();
+            int height = getContentHeight();
             if (hovering) graphics.fill(left, top - 2, left + width, top + height - 2, 0x22FFFFFF);
             String rate = this.rate();
             int rateWidth = rate.isEmpty() ? 0 : font.width(rate) + 6;
             Component title = entry.name().copy().withStyle(ChatFormatting.WHITE)
                 .append(Component.literal(" ").append(entry.suffix()).withStyle(ChatFormatting.DARK_GRAY));
-            graphics.drawString(font, BuildList.ellipsize(font, title, width - 6 - rateWidth), left + 2, top, GuiTheme.TEXT, false);
+            graphics.text(font, BuildList.ellipsize(font, title, width - 6 - rateWidth), left + 2, top, GuiTheme.TEXT, false);
             if (!rate.isEmpty()) {
-                graphics.drawString(font, rate, left + width - 4 - font.width(rate), top, GuiTheme.ACCENT, false);
+                graphics.text(font, rate, left + width - 4 - font.width(rate), top, GuiTheme.ACCENT, false);
             }
             Component detail = entry.effect() != null ? entry.effect()
                 : Component.literal(entry.id().getPath()).withStyle(ChatFormatting.DARK_GRAY);
-            graphics.drawString(font, BuildList.ellipsize(font, detail, width - 6), left + 2, top + 10, GuiTheme.MUTED, false);
+            graphics.text(font, BuildList.ellipsize(font, detail, width - 6), left + 2, top + 10, GuiTheme.MUTED, false);
         }
 
         private String rate() {
@@ -104,8 +103,8 @@ public class AffixLibraryList extends ObjectSelectionList<AffixLibraryList.Affix
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button != 0) return false;
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            if (event.button() != 0) return false;
             onPick.accept(entry);
             return true;
         }

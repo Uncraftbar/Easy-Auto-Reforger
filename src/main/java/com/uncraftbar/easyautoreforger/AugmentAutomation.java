@@ -14,7 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,7 +47,7 @@ public final class AugmentAutomation {
 
     /** Dev self-test hook; null in normal play. */
     public interface Listener {
-        default void onRerolled(ResourceLocation from, ResourceLocation to, float level) {}
+        default void onRerolled(Identifier from, Identifier to, float level) {}
 
         default void onStopped(Component reason, boolean matchFound) {}
     }
@@ -57,9 +57,9 @@ public final class AugmentAutomation {
     private int waitTicks;
 
     /** The affix that gets rerolled. Picked in the editor; follows the slot as it changes. */
-    @Nullable private ResourceLocation target;
+    @Nullable private Identifier target;
     private List<AffixRequirement> runWanted = List.of();
-    private Map<ResourceLocation, Float> before = Map.of();
+    private Map<Identifier, Float> before = Map.of();
     private int rerolls;
     private int runMaxRerolls;
     private int startLevel;
@@ -80,11 +80,11 @@ public final class AugmentAutomation {
     }
 
     @Nullable
-    public ResourceLocation target() {
+    public Identifier target() {
         return target;
     }
 
-    public void setTarget(@Nullable ResourceLocation target) {
+    public void setTarget(@Nullable Identifier target) {
         this.target = target;
     }
 
@@ -144,7 +144,7 @@ public final class AugmentAutomation {
             error(Component.translatable("chat.easyautoreforger.augment.error.no_item"));
             return;
         }
-        Map<ResourceLocation, Float> levels = AugmentTable.affixLevels(item);
+        Map<Identifier, Float> levels = AugmentTable.affixLevels(item);
         if (target == null || !levels.containsKey(target)) {
             error(Component.translatable("chat.easyautoreforger.augment.error.no_target"));
             return;
@@ -157,7 +157,7 @@ public final class AugmentAutomation {
             return;
         }
 
-        Map<ResourceLocation, Double> alternatives = AugmentTable.alternatives(player, item, target);
+        Map<Identifier, Double> alternatives = AugmentTable.alternatives(player, item, target);
         List<AffixRequirement> possible = wish.wanted().stream()
             .filter(wanted -> alternatives.containsKey(wanted.affixId()) || wanted.affixId().equals(target))
             .toList();
@@ -253,12 +253,12 @@ public final class AugmentAutomation {
             stop(Component.translatable("chat.easyautoreforger.augment.stopped.item_gone"), true);
             return;
         }
-        Map<ResourceLocation, Float> now = AugmentTable.affixLevels(item);
+        Map<Identifier, Float> now = AugmentTable.affixLevels(item);
         if (now.equals(before)) {
             stop(Component.translatable("chat.easyautoreforger.augment.stopped.refused"), true);
             return;
         }
-        Set<ResourceLocation> added = new HashSet<>(now.keySet());
+        Set<Identifier> added = new HashSet<>(now.keySet());
         added.removeAll(before.keySet());
         boolean othersUnchanged = before.entrySet().stream()
             .filter(entry -> !entry.getKey().equals(target))
@@ -268,7 +268,7 @@ public final class AugmentAutomation {
             stop(Component.translatable("chat.easyautoreforger.augment.stopped.unexpected"), true);
             return;
         }
-        ResourceLocation from = target;
+        Identifier from = target;
         target = added.iterator().next();
         rerolls++;
         if (listener != null) listener.onRerolled(from, target, now.get(target));
@@ -277,7 +277,7 @@ public final class AugmentAutomation {
 
     private void evaluate(AugmentTable table, LocalPlayer player) {
         ItemStack item = table.item();
-        Map<ResourceLocation, Float> levels = AugmentTable.affixLevels(item);
+        Map<Identifier, Float> levels = AugmentTable.affixLevels(item);
         Float level = target == null ? null : levels.get(target);
         if (level == null) {
             stop(Component.translatable("chat.easyautoreforger.augment.stopped.item_gone"), true);
@@ -324,7 +324,7 @@ public final class AugmentAutomation {
 
     /** The wanted entry the affix satisfies at this roll, or null. Fixed-effect affixes ignore the roll. */
     @Nullable
-    private AffixRequirement satisfied(ItemStack item, ResourceLocation affixId, float level) {
+    private AffixRequirement satisfied(ItemStack item, Identifier affixId, float level) {
         for (AffixRequirement wanted : runWanted) {
             if (!wanted.affixId().equals(affixId)) continue;
             ReforgeContext context = ReforgeContext.ofItem(item);
