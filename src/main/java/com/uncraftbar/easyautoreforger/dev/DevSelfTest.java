@@ -7,6 +7,7 @@ import com.uncraftbar.easyautoreforger.apoth.Affixes;
 import com.uncraftbar.easyautoreforger.apoth.AugmentTable;
 import com.uncraftbar.easyautoreforger.apoth.Feasibility;
 import com.uncraftbar.easyautoreforger.apoth.OddsEstimator;
+import com.uncraftbar.easyautoreforger.apoth.RarityRules;
 import com.uncraftbar.easyautoreforger.apoth.ReforgeContext;
 import com.uncraftbar.easyautoreforger.apoth.ReforgeTable;
 import com.uncraftbar.easyautoreforger.config.ReforgeSettings;
@@ -46,9 +47,9 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -65,8 +66,8 @@ import java.util.stream.Stream;
 /**
  * Dev-only end-to-end test, run with {@code ./gradlew runClient -PdevTest=all}. Not in the release jar.
  *
- * <p>Creates a flat singleplayer world, places a reforging table with Godforged Pearls and Sigils
- * of Rebirth, gives a diamond sword, then drives the real automation in survival mode: an impossible
+ * <p>Creates a flat singleplayer world, places a reforging table with Godforged Pearls (Apotheosis 7:
+ * {@code apotheosis:mythic_material}) and Sigils of Rebirth, gives a diamond sword, then drives the real automation in survival mode: an impossible
  * filter must be refused, a reroll limit must spend exactly that many rerolls, a likely filter must
  * be found, running out of materials must stop cleanly, and closing the table mid-run must not lose
  * the item. Every evaluation is compared against the integrated server's own choice slots.
@@ -75,7 +76,7 @@ import java.util.stream.Stream;
 public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAutomation.Listener {
     private static final String WORLD = "eartest";
     private static final BlockPos TABLE = new BlockPos(2, -60, 0);
-    private static final String MATERIAL = "apotheosis:godforged_pearl";
+    private static final String MATERIAL = "apotheosis:mythic_material";
     private static final String SIGIL = "apotheosis:sigil_of_rebirth";
 
     private final String mode;
@@ -114,6 +115,9 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     private boolean compareWithServer = true;
     private long speedStart;
     private ItemStack beforeRefusal = ItemStack.EMPTY;
+    /** Augmenting: after the next reroll, take the table's sigils away on the server before the next round arrives. */
+    private boolean removeSigilsAfterReroll;
+    private int rerollsBeforeRefusal;
 
     private DevSelfTest(String mode) {
         this.mode = mode;
@@ -122,7 +126,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
 
     public static void start(String mode) {
         DevSelfTest test = new DevSelfTest(mode);
-        NeoForge.EVENT_BUS.register(test);
+        MinecraftForge.EVENT_BUS.register(test);
         ReforgeAutomation.INSTANCE.setListener(test);
         AugmentAutomation.INSTANCE.setListener(test);
         log("self test armed (mode " + mode + ")");
@@ -135,8 +139,8 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     }
 
     @SubscribeEvent
-    public void onClientTick(ClientTickEvent.Post event) {
-        if (finished) return;
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || finished) return;
         if (stepIndex >= steps.size()) {
             finish();
             return;
@@ -169,8 +173,8 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         for (int index = 0; index < ReforgeTable.CHOICE_COUNT; index++) {
             if (server.size() <= index || !ItemStack.matches(table.choice(index), server.get(index))) {
                 mismatches++;
-                log("MISMATCH choice " + index + " client=" + table.choice(index).getComponents()
-                    + " server=" + (server.size() > index ? server.get(index).getComponents() : "?"));
+                log("MISMATCH choice " + index + " client=" + table.choice(index).getTag()
+                    + " server=" + (server.size() > index ? server.get(index).getTag() : "?"));
             }
         }
     }
@@ -179,6 +183,14 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     public void onRerolled(ResourceLocation from, ResourceLocation to, float level) {
         augmentRerolls++;
         if (from.equals(to)) augmentBadRerolls++;
+        if (removeSigilsAfterReroll) {
+            // Queued before the loop sends its next round, so the server has no sigils left when that round
+            // arrives, while the client still sees the sigils from the resync it is handling right now.
+            removeSigilsAfterReroll = false;
+            rerollsBeforeRefusal = AugmentAutomation.INSTANCE.rerolls();
+            beforeRefusal = AugmentTable.of(minecraft.screen).item().copy();
+            minecraft.getSingleplayerServer().execute(() -> serverPlayer().containerMenu.getSlot(AugmentTable.SIGIL_SLOT).set(ItemStack.EMPTY));
+        }
     }
 
     @Override
@@ -208,8 +220,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
                     WorldDataConfiguration.DEFAULT),
                 new WorldOptions(20261130L, false, false),
                 registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
-                    .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
-                new TitleScreen());
+                    .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
             return true;
         });
         step("join world", 2400, () -> {
@@ -270,7 +281,7 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
 
         step("impossible filter is refused", 20, () -> {
             ReforgeAutomation.INSTANCE.applySettings(settings(5, ChoiceScope.ANY,
-                build(ResourceLocation.parse("apotheosis:armor/attribute/ironforged"), 0)));
+                build(new ResourceLocation("apotheosis:armor/attribute/ironforged"), 0)));
             ReforgeAutomation.INSTANCE.start();
             check("start() refuses a filter that cannot roll on a sword", !ReforgeAutomation.INSTANCE.isRunning());
             return true;
@@ -300,16 +311,22 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
             log("likely build: " + likelyAffix + " >= " + likelyMinRoll + "% (score " + best + ")");
             check("found a likely affix", likelyAffix != null);
 
-            // More ability affixes than the rarity can roll must be caught up front.
+            // More ability affixes than the rarity can roll must be caught up front (Apotheosis 7 Mythic: 3).
+            int maxAbilities = RarityRules.of(context).maxAffixes("ability");
+            log("mythic rolls at most " + RarityRules.of(context).maxAffixes("stat") + " stat and " + maxAbilities
+                + " ability affixes, " + RarityRules.of(context).maxSockets() + " sockets");
+            check("mythic rolls at least one ability affix", maxAbilities >= 1);
             List<ResourceLocation> abilities = options.stream().filter(option -> option.type().equals("ability"))
-                .limit(3).map(Affixes.LibraryEntry::id).toList();
-            if (abilities.size() >= 2) {
+                .limit(maxAbilities + 1L).map(Affixes.LibraryEntry::id).toList();
+            if (abilities.size() == maxAbilities + 1) {
                 TargetBuild greedy = new TargetBuild(categoryId, rarityId);
                 abilities.forEach(id -> greedy.put(new AffixRequirement(id, 0)));
                 Feasibility.Result result = Feasibility.check(List.of(greedy), context);
                 result.problems().forEach(problem -> log("build problem: " + problem.message().getString()));
                 check(abilities.size() + " ability affixes in one build is impossible at mythic", !result.canEverMatch());
-                check("one ability affix is possible", Feasibility.check(List.of(build(abilities.get(0), 0)), context).canEverMatch());
+                TargetBuild most = new TargetBuild(categoryId, rarityId);
+                abilities.subList(0, maxAbilities).forEach(id -> most.put(new AffixRequirement(id, 0)));
+                check(maxAbilities + " ability affixes in one build are possible", Feasibility.check(List.of(most), context).canEverMatch());
             }
             TargetBuild tooManySockets = new TargetBuild(categoryId, rarityId);
             tooManySockets.setMinSockets(9);
@@ -542,11 +559,10 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         });
 
         step("augment: open the augmenting table with the sword", 200, () -> {
-            String name = minecraft.player.getGameProfile().getName();
             if (stepTicks == 1) {
+                // Apotheosis 7 augmenting costs no experience, only Sigils of Enhancement.
                 serverCommands("setblock " + pos(AUGMENTER) + " apotheosis:augmenting_table",
-                    "data merge block " + pos(AUGMENTER) + " {inventory:{Size:1,Items:[{Slot:0,id:\"apotheosis:sigil_of_enhancement\",count:64}]}}",
-                    "xp set " + name + " 5000 levels");
+                    "data merge block " + pos(AUGMENTER) + " {inventory:{Size:1,Items:[{Slot:0,id:\"apotheosis:sigil_of_enhancement\",Count:64b}]}}");
             }
             if (stepTicks == 25) {
                 minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
@@ -662,30 +678,30 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
         });
 
         step("augment: a refused reroll stops cleanly", 600, () -> {
-            String name = minecraft.player.getGameProfile().getName();
             AugmentTable table = AugmentTable.of(minecraft.screen);
-            if (stepTicks == 1) serverCommands("xp set " + name + " 0 levels");
-            if (stepTicks < 25) return false;
-            if (stepTicks == 25) {
-                minecraft.player.experienceLevel = 500; // the client thinks it can pay; the server knows better
+            if (stepTicks == 1) {
+                // Apotheosis 7 rerolls cost only a sigil, and every resync shows the client the real sigil count. So the
+                // server loses its sigils right after a reroll, before the loop's next round arrives (see onRerolled):
+                // the client still believes it can pay, the server refuses.
                 resetObservations();
                 ItemStack item = table.item();
                 ResourceLocation target = pickAugmentTarget(item);
                 AugmentAutomation.INSTANCE.setTarget(target);
                 augmentWanted = topAlternative(item, target);
-                beforeRefusal = item.copy();
-                sigilsBeforeAugment = table.sigilCount();
                 ReforgeSettings settings = settings(0, ChoiceScope.ANY);
                 settings.wishes().add(wish(item, target, augmentWanted, 100));
                 ReforgeAutomation.INSTANCE.applySettings(settings);
+                removeSigilsAfterReroll = true;
                 AugmentAutomation.INSTANCE.start();
                 return false;
             }
             if (!stopped) return false;
             check("augment stopped as refused (" + stopReason + ")", stopReason.contains("refused"));
-            check("item unchanged", ItemStack.matches(table.item(), beforeRefusal));
-            check("no sigil spent", table.sigilCount() == sigilsBeforeAugment);
-            serverCommands("xp set " + name + " 200 levels");
+            check("the refused round changed nothing", ItemStack.matches(table.item(), beforeRefusal));
+            check("only the reroll before the refusal counted (" + AugmentAutomation.INSTANCE.rerolls() + ")",
+                AugmentAutomation.INSTANCE.rerolls() == rerollsBeforeRefusal);
+            check("client item equals the server's", ItemStack.matches(table.item(), serverSlotItem(AugmentTable.ITEM_SLOT)));
+            check("server has no sigils left", serverSlotCount(AugmentTable.SIGIL_SLOT) == 0);
             return true;
         });
 
@@ -757,8 +773,9 @@ public final class DevSelfTest implements ReforgeAutomation.Listener, AugmentAut
     }
 
     private static String tableInventory(int materials, int sigils) {
-        return "data merge block " + pos(TABLE) + " {inventory:{Size:2,Items:[{Slot:0,id:\"" + MATERIAL + "\",count:" + materials
-            + "},{Slot:1,id:\"" + SIGIL + "\",count:" + sigils + "}]}}";
+        // 1.20.1 item NBT: "Count" as a byte (1.20.5+ uses "count").
+        return "data merge block " + pos(TABLE) + " {inventory:{Size:2,Items:[{Slot:0,id:\"" + MATERIAL + "\",Count:" + materials
+            + "b},{Slot:1,id:\"" + SIGIL + "\",Count:" + sigils + "b}]}}";
     }
 
     private void serverCommands(String... commands) {

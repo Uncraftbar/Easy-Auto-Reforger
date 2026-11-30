@@ -1,15 +1,10 @@
 package com.uncraftbar.easyautoreforger.apoth;
 
-import dev.shadowsoffire.apotheosis.AdventureConfig;
-import dev.shadowsoffire.apotheosis.affix.Affix;
-import dev.shadowsoffire.apotheosis.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.affix.AffixInstance;
-import dev.shadowsoffire.apotheosis.affix.AffixRegistry;
-import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingMenu;
-import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingScreen;
-import dev.shadowsoffire.apotheosis.loot.LootController;
-import dev.shadowsoffire.apotheosis.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.tiers.WorldTier;
+import dev.shadowsoffire.apotheosis.adventure.affix.Affix;
+import dev.shadowsoffire.apotheosis.adventure.affix.AffixInstance;
+import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu;
+import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingScreen;
+import dev.shadowsoffire.apotheosis.adventure.loot.LootController;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.ResourceLocation;
@@ -19,18 +14,21 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Read-only view of an open Apotheosis augmenting table (Apotheosis 8.x).
+ * Read-only view of an open Apotheosis augmenting table (Apotheosis 7.x).
  *
  * <p>Slot 0 holds the affixed item, slot 1 the Sigils of Enhancement. "Reroll" is a menu button:
- * id = {@code REROLL | index << 1}, where index points into the item's affixes sorted by affix id.
- * The server replaces that affix with a random alternative of the same type (weighted by world tier
- * and luck) at a random roll, so unlike reforging there is no preview, but the client can compute the
- * exact chance of every alternative.</p>
+ * id = {@code REROLL | index << 1}, where index points into the item's affixes sorted by affix id
+ * (the durability affix excluded). The server replaces that affix with a random other affix of the same
+ * type that can apply to the item and is not on it yet (all equally likely) at a random roll, so unlike
+ * reforging there is no preview, but the client can compute the exact chance of every alternative.
+ * A reroll costs one Sigil of Enhancement and no experience.</p>
  */
 public final class AugmentTable {
     public static final int ITEM_SLOT = 0;
@@ -89,13 +87,14 @@ public final class AugmentTable {
         return menu.getCarried();
     }
 
-    /** Costs are server config, synced to the client by Apotheosis. */
+    /** Fixed in Apotheosis 7 ({@code AugmentingMenu.REROLL_COST}). */
     public static int rerollSigilCost() {
-        return AdventureConfig.rerollSigilCost;
+        return AugmentingMenu.REROLL_COST;
     }
 
+    /** Apotheosis 7 rerolls cost no experience. */
     public static int rerollLevelCost() {
-        return AdventureConfig.rerollLevelCost;
+        return 0;
     }
 
     /** Sigils and levels still missing for one reroll (both 0 when it can be done now). */
@@ -110,7 +109,7 @@ public final class AugmentTable {
         return new Shortfall(Math.max(0, rerollSigilCost() - sigilCount()), Math.max(0, rerollLevelCost() - player.experienceLevel));
     }
 
-    /** Affix id to roll level, in the order the menu's button ids use (sorted by id). */
+    /** Affix id to roll level, in the order the menu's button ids use (sorted by id, durability excluded). */
     public static Map<ResourceLocation, Float> affixLevels(ItemStack stack) {
         Map<ResourceLocation, Float> levels = new LinkedHashMap<>();
         for (AffixInstance instance : AugmentingMenu.computeItemAffixes(stack)) {
@@ -126,24 +125,24 @@ public final class AugmentTable {
     }
 
     /**
-     * What rerolling {@code affixId} can turn into, with the exact chance of each: the same alternatives
-     * and weights the server uses ({@code LootController.getAlternativeAffixes}, world tier and luck).
+     * What rerolling {@code affixId} can turn into, with the exact chance of each: the same alternatives the
+     * server uses ({@code AugmentingMenu.computeAlternatives}), picked with equal chance.
+     *
+     * @param player unused on Apotheosis 7 (no world tiers or luck); kept so callers match other versions
      */
     public static Map<ResourceLocation, Double> alternatives(Player player, ItemStack stack, ResourceLocation affixId) {
         Map<ResourceLocation, Double> chances = new LinkedHashMap<>();
-        DynamicHolder<LootRarity> rarity = AffixHelper.getRarity(stack);
-        DynamicHolder<Affix> holder = AffixRegistry.INSTANCE.holder(affixId);
-        if (!rarity.isBound() || !holder.isBound()) return chances;
+        List<AffixInstance> affixes = AugmentingMenu.computeItemAffixes(stack);
+        AffixInstance selected = affixes.stream().filter(instance -> instance.affix().getId().equals(affixId))
+            .findFirst().orElse(null);
+        if (selected == null || !selected.isValid()) return chances;
 
-        List<DynamicHolder<Affix>> alternatives = LootController.getAlternativeAffixes(player, stack, rarity.get(), holder).toList();
-        WorldTier tier = WorldTier.getTier(player);
-        float luck = player.getLuck();
-        double total = 0;
-        for (DynamicHolder<Affix> alternative : alternatives) total += alternative.get().weights().getWeight(tier, luck);
-        for (DynamicHolder<Affix> alternative : alternatives) {
-            double weight = alternative.get().weights().getWeight(tier, luck);
-            // The server falls back to a uniform pick when every weight is zero.
-            chances.put(alternative.getId(), total > 0 ? weight / total : 1.0 / alternatives.size());
+        Set<DynamicHolder<? extends Affix>> current = new HashSet<>();
+        for (AffixInstance instance : affixes) current.add(instance.affix());
+        List<DynamicHolder<? extends Affix>> alternatives = LootController.getAvailableAffixes(stack, selected.rarity().get(),
+            current, selected.affix().get().getType());
+        for (DynamicHolder<? extends Affix> alternative : alternatives) {
+            chances.put(alternative.getId(), 1.0 / alternatives.size());
         }
         return chances;
     }

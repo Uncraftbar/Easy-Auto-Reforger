@@ -1,5 +1,16 @@
 # Easy Auto Reforger - Changelog
 
+## v0.1.0 - Forge 1.20.1 port (Apotheosis 7.4+)
+
+Same features as the NeoForge 1.21.1 proof of concept below, on Minecraft 1.20.1, Forge 47.x and Apotheosis 7.4.0 to 7.x:
+
+- Reforging automation, item builder, affix library, min rolls, live odds and cost, alternative builds, match highlight
+- Augmenting table automation (Apotheosis 7.4.0 added the table): 1 Sigil of Enhancement per reroll and no experience; every alternative affix is equally likely
+- Builder sections follow Apotheosis 7's affix types (stat and ability; Mythic rolls up to 4 stat and 3 ability affixes and 3 sockets)
+- Durability is Apotheosis 7's `durable` affix and is not offered in the builder
+- Builds are not shared with the 1.21.1 branch: Apotheosis 7 uses different affix ids
+- Forge build: Java 17, client mixin with a refmap, `mods.toml` with `displayTest="IGNORE_ALL_VERSION"`; on a dedicated server the mod loads and does nothing
+
 ## v0.1.0 - First proof of concept (NeoForge 1.21.1, Apotheosis 8.4+)
 
 - Automates the Apotheosis Reforging Table: rerolls via the cheapest choice until one of the three choices matches your target build

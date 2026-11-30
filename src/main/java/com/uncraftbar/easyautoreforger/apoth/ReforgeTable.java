@@ -1,9 +1,9 @@
 package com.uncraftbar.easyautoreforger.apoth;
 
-import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingMenu;
-import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingScreen;
-import dev.shadowsoffire.apotheosis.loot.LootCategory;
-import dev.shadowsoffire.apotheosis.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingMenu;
+import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingScreen;
+import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * Read-only view of an open Apotheosis reforging table.
  *
  * <p>All knowledge about the reforging menu layout lives here so other Minecraft/Apotheosis
- * versions only need to adapt this package. Layout (Apotheosis 8.x, NeoForge 1.21.1):
+ * versions only need to adapt this package. Layout (Apotheosis 7.x, Forge 1.20.1, same as 8.x):
  * slot 0 = item to reforge, 1 = rarity material, 2 = Sigils of Rebirth, 3-5 = the three
  * reforge choices (exact previews, synced from the server), then the player inventory.</p>
  */

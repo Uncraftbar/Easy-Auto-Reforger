@@ -21,7 +21,10 @@ import net.minecraft.world.item.ItemStack;
  * choices on both sides, but the client uses its own seed, so a predicted click would briefly
  * show three wrong choices. Without prediction the screen only ever shows server results.</p>
  *
- * <p>Version notes: the packet constructor changed in 1.21.5 (hashed stacks); this is the 1.21.1 form.</p>
+ * <p>Version notes: the packet constructor changed in 1.21.5 (hashed stacks); this is the 1.20.1 form, the
+ * same shape as 1.21.1. Checked in 1.20.1's {@code ServerGamePacketListenerImpl.handleContainerClick}: a state
+ * id mismatch performs the click, then calls {@code broadcastFullState()}; slot -999 is a valid index; and a
+ * PICKUP click with button 2 matches no branch of {@code AbstractContainerMenu.doClick}, so it changes nothing.</p>
  */
 public final class ResyncClicks {
     private static final int FORCE_FULL_RESYNC_STATE_ID = -1;

@@ -33,8 +33,8 @@ import java.util.Map;
 /**
  * Augmenting editor. Left: the item's affixes; click the one to reroll, then the affixes you would
  * accept instead appear under it. Right: what that affix can turn into, with the exact chance per
- * reroll (same alternatives and weights the server uses), or the selected wanted affix with its
- * min-roll slider. Bottom: cost, how many rerolls your sigils and XP cover, and the odds.
+ * reroll (same alternatives the server uses, all equally likely on Apotheosis 7), or the selected wanted
+ * affix with its min-roll slider. Bottom: cost, how many rerolls your sigils cover, and the odds.
  */
 public class AugmentScreen extends Screen {
     private static final int HEADER_HEIGHT = 34;
@@ -376,6 +376,7 @@ public class AugmentScreen extends Screen {
 
     /** Each reroll needs the level and costs the XP of that many levels counted from zero. */
     private static int rerollsPaidByXp(Player player, int levelCost) {
+        if (levelCost <= 0) return Integer.MAX_VALUE; // Apotheosis 7 rerolls cost no experience
         long total = totalXp(player.experienceLevel) + Math.round(player.experienceProgress * xpForLevel(player.experienceLevel + 1));
         long cost = totalXp(levelCost);
         int count = 0;
@@ -421,6 +422,9 @@ public class AugmentScreen extends Screen {
             rebuildPending = false;
             rebuildWidgets();
         }
+        // 1.20.1 screens draw their own background (1.20.2+ does it inside Screen.render).
+        renderBackground(graphics);
+        GuiTheme.backdrop(graphics, width, height);
         super.render(graphics, mouseX, mouseY, partialTick);
 
         boolean dirty = !working.sameAs(original) || replace != null && !replace.equals(AugmentAutomation.INSTANCE.target());

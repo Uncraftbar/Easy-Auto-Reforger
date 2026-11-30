@@ -8,7 +8,7 @@ import com.uncraftbar.easyautoreforger.filter.AugmentWish;
 import com.uncraftbar.easyautoreforger.filter.ChoiceScope;
 import com.uncraftbar.easyautoreforger.filter.TargetBuild;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;

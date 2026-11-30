@@ -28,8 +28,11 @@ public class AffixLibraryList extends ObjectSelectionList<AffixLibraryList.Affix
     @Nullable private ToDoubleFunction<ResourceLocation> rate;
 
     public AffixLibraryList(Minecraft minecraft, int x, int y, int width, int height, Consumer<Affixes.LibraryEntry> onPick) {
-        super(minecraft, width, height, y, ROW_HEIGHT);
-        setX(x);
+        // 1.20.1 lists take top and bottom instead of a position, and draw a dirt background unless told not to.
+        super(minecraft, width, height, y, y + height, ROW_HEIGHT);
+        setLeftPos(x);
+        setRenderBackground(false);
+        setRenderTopAndBottom(false);
         this.font = minecraft.font;
         this.onPick = onPick;
     }
@@ -53,14 +56,20 @@ public class AffixLibraryList extends ObjectSelectionList<AffixLibraryList.Affix
 
     @Override
     protected int getScrollbarPosition() {
-        return getX() + width - 7;
+        return getLeft() + width - 7;
+    }
+
+    /** The dark list panel with thin separator lines that 1.21 lists draw by default. */
+    @Override
+    protected void renderBackground(GuiGraphics graphics) {
+        GuiTheme.listBackground(graphics, getLeft(), getTop(), getRight(), getBottom());
     }
 
     /** Thin accent frame instead of vanilla's white box with a black fill. */
     @Override
     protected void renderSelection(GuiGraphics graphics, int top, int width, int height, int outerColor, int innerColor) {
-        int left = getX() + (this.width - width) / 2;
-        int right = getX() + (this.width + width) / 2;
+        int left = getLeft() + (this.width - width) / 2;
+        int right = getLeft() + (this.width + width) / 2;
         graphics.fill(left, top - 2, right, top + height + 2, 0x2850C878);
         graphics.fill(left, top - 2, right, top - 1, GuiTheme.ACCENT);
         graphics.fill(left, top + height + 1, right, top + height + 2, GuiTheme.ACCENT);

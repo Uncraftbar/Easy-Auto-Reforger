@@ -2,7 +2,7 @@ package com.uncraftbar.easyautoreforger.apoth;
 
 import com.uncraftbar.easyautoreforger.filter.AffixRequirement;
 import com.uncraftbar.easyautoreforger.filter.TargetBuild;
-import dev.shadowsoffire.apotheosis.affix.AffixType;
+import dev.shadowsoffire.apotheosis.adventure.affix.AffixType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;

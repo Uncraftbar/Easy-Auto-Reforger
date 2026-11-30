@@ -12,26 +12,25 @@ description='''${mod_description}'''
 # Client-only: servers neither need nor check for this mod.
 displayTest="IGNORE_ALL_VERSION"
 
-[[mixins]]
-    config="${mod_id}.mixins.json"
+# The client mixin is declared in the jar manifest (MixinConfigs); Forge 1.20.1 has no [[mixins]] entry.
 
 [[dependencies.${mod_id}]]
-    modId="neoforge"
-    type="required"
-    versionRange="${neo_version_range}"
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
     ordering="NONE"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
     modId="minecraft"
-    type="required"
+    mandatory=true
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
     modId="apotheosis"
-    type="required"
+    mandatory=true
     versionRange="${apotheosis_version_range}"
     ordering="AFTER"
     side="CLIENT"

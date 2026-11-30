@@ -113,7 +113,7 @@ public class ScrollableContainer extends AbstractWidget {
     }
     
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (this.isHovered) {
             if (contentHeight > height) {
                 scrollOffset = Math.max(0, Math.min(contentHeight - height, 

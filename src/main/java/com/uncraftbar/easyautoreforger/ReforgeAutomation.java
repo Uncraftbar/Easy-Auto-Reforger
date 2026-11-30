@@ -294,7 +294,7 @@ public final class ReforgeAutomation {
             // A different item than the previewed choice came back: the previews were not the server's.
             rerolls++;
             EasyAutoReforgerMod.LOGGER.warn("Reforge result differs from the previewed choice. Preview: {} Result: {}",
-                expectedTake.getComponents(), input.getComponents());
+                expectedTake.getTag(), input.getTag());
             stop(Component.translatable("chat.easyautoreforger.stopped.desync"), true);
         } else if (input.isEmpty() && !carried.isEmpty()) {
             putBackThenStop(Component.translatable("chat.easyautoreforger.stopped.place_failed"));

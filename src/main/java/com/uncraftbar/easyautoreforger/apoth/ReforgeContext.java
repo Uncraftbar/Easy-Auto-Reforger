@@ -1,10 +1,9 @@
 package com.uncraftbar.easyautoreforger.apoth;
 
-import dev.shadowsoffire.apotheosis.Apoth;
-import dev.shadowsoffire.apotheosis.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.loot.LootCategory;
-import dev.shadowsoffire.apotheosis.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -59,7 +58,24 @@ public record ReforgeContext(ItemStack input, @Nullable LootRarity rarity, LootC
 
     /** Builds are saved per loot category (sword, bow, chestplate...) and rarity. */
     public ResourceLocation categoryId() {
-        return category.getKey();
+        return categoryId(category);
+    }
+
+    /**
+     * Apotheosis 7 names loot categories with plain strings ("sword", "heavy_weapon"); saved builds use
+     * {@code apotheosis:sword} so the file has the same shape as on Minecraft 1.21+.
+     */
+    public static ResourceLocation categoryId(LootCategory category) {
+        String name = category.getName();
+        ResourceLocation id = name.indexOf(':') >= 0 ? ResourceLocation.tryParse(name)
+            : ResourceLocation.tryBuild("apotheosis", name);
+        return id != null ? id : new ResourceLocation("apotheosis", "none");
+    }
+
+    @Nullable
+    static LootCategory category(ResourceLocation categoryId) {
+        LootCategory category = "apotheosis".equals(categoryId.getNamespace()) ? LootCategory.byId(categoryId.getPath()) : null;
+        return category != null ? category : LootCategory.byId(categoryId.toString());
     }
 
     @Nullable
@@ -69,10 +85,10 @@ public record ReforgeContext(ItemStack input, @Nullable LootRarity rarity, LootC
 
     /** "Sword @ Mythic" for a saved build, also when no table is open. */
     public static Component describe(ResourceLocation categoryId, ResourceLocation rarityId) {
-        LootCategory category = Apoth.BuiltInRegs.LOOT_CATEGORY.get(categoryId);
+        LootCategory category = category(categoryId);
         Component categoryName = category == null ? Component.literal(categoryId.getPath())
             : Component.translatable(category.getDescId());
-        LootRarity rarity = RarityRegistry.INSTANCE.getValue(rarityId);
+        LootRarity rarity = Affixes.moduleEnabled() ? RarityRegistry.INSTANCE.getValue(rarityId) : null;
         Component rarityName = rarity == null ? Component.literal(rarityId.getPath()) : rarity.toComponent();
         return Component.translatable("gui.easyautoreforger.context", categoryName, rarityName);
     }

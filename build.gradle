@@ -1,20 +1,72 @@
+buildscript {
+    repositories {
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    }
+    dependencies {
+        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
+    }
+}
+
 plugins {
-    id 'java-library'
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.neoforged.gradle.userdev' version '7.0.170'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-tasks.named('wrapper', Wrapper).configure {
-    distributionType = Wrapper.DistributionType.BIN
-}
+apply plugin: 'org.spongepowered.mixin'
 
 version = mod_version
 group = mod_group_id
 
+base {
+    archivesName = "${mod_id}-${mod_loader}-${minecraft_version}"
+}
+
+// Minecraft 1.20.1 runs on Java 17.
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            // Apotheosis, Placebo and Apothic Attributes ship SRG refmaps; remap them to the dev names.
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+            workingDirectory project.file('runs/client')
+            // Dev-only convenience for manual testing: jump straight into a world.
+            if (project.hasProperty('quickPlayWorld')) {
+                args '--quickPlaySingleplayer', project.property('quickPlayWorld')
+            }
+            // Dev-only end-to-end self test (see src/main/java/.../dev). Never part of the release jar.
+            if (project.hasProperty('devTest')) {
+                property 'easyautoreforger.devtest', project.property('devTest').toString()
+                args '--width', '1280', '--height', '800'
+            }
+        }
+
+        server {
+            workingDirectory project.file('runs/server')
+            args '--nogui'
+        }
+    }
+}
+
 repositories {
-    mavenLocal()
     maven {
         name = 'Shadows of Fire'
         url = 'https://maven.shadowsoffire.dev/releases'
@@ -22,111 +74,78 @@ repositories {
             includeGroup 'dev.shadowsoffire'
         }
     }
-    // Transitive runtime dependencies of Apotheosis, only needed for the Gradle dev client.
-    maven {
-        name = 'Curios'
-        url = 'https://maven.theillusivec4.top/'
-        content {
-            includeGroup 'top.theillusivec4.curios'
-        }
-    }
-    maven {
-        name = 'BlameJared (Patchouli)'
-        url = 'https://maven.blamejared.com'
-        content {
-            includeGroup 'vazkii.patchouli'
-        }
-    }
-}
-
-base {
-    archivesName = "${mod_id}-${mod_loader}-${minecraft_version}"
-}
-
-// Mojang ships Java 21 to end users starting in 1.20.5, so mods should target Java 21.
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
-runs {
-    configureEach {
-        systemProperty 'forge.logging.markers', 'REGISTRIES'
-        systemProperty 'forge.logging.console.level', 'debug'
-
-        modSource project.sourceSets.main
-    }
-
-    client {
-        // Dev-only convenience for manual testing: jump straight into a world.
-        if (project.hasProperty('quickPlayWorld')) {
-            argument '--quickPlaySingleplayer'
-            argument project.property('quickPlayWorld')
-        }
-        // Dev-only end-to-end self test (see src/main/java/.../dev). Never part of the release jar.
-        if (project.hasProperty('devTest')) {
-            systemProperty 'easyautoreforger.devtest', project.property('devTest').toString()
-            argument '--width'
-            argument '1280'
-            argument '--height'
-            argument '800'
-        }
-    }
-
-    server {
-        argument '--nogui'
-    }
-}
-
-// Sets up a dependency configuration called 'localRuntime'.
-// Mods in it are present when running the game from Gradle, but are not published as dependencies.
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
 }
 
 dependencies {
-    implementation "net.neoforged:neoforge:${neo_version}"
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // Apotheosis API (and the libraries its public API types come from). Never bundled.
-    compileOnly "dev.shadowsoffire:Apotheosis:${minecraft_version}-${apotheosis_version}"
-    compileOnly "dev.shadowsoffire:Placebo:${minecraft_version}-${placebo_version}"
-    compileOnly "dev.shadowsoffire:ApothicAttributes:${minecraft_version}-${apothic_attributes_version}"
+    compileOnly fg.deobf("dev.shadowsoffire:Apotheosis:${minecraft_version}-${apotheosis_version}")
+    compileOnly fg.deobf("dev.shadowsoffire:Placebo:${minecraft_version}-${placebo_version}")
+    compileOnly fg.deobf("dev.shadowsoffire:ApothicAttributes:${minecraft_version}-${apothic_attributes_version}")
 
     // Present only in the Gradle dev client.
-    localRuntime "dev.shadowsoffire:Apotheosis:${minecraft_version}-${apotheosis_version}"
-    localRuntime "dev.shadowsoffire:Placebo:${minecraft_version}-${placebo_version}"
-    localRuntime "dev.shadowsoffire:ApothicAttributes:${minecraft_version}-${apothic_attributes_version}"
+    runtimeOnly fg.deobf("dev.shadowsoffire:Apotheosis:${minecraft_version}-${apotheosis_version}")
+    runtimeOnly fg.deobf("dev.shadowsoffire:Placebo:${minecraft_version}-${placebo_version}")
+    runtimeOnly fg.deobf("dev.shadowsoffire:ApothicAttributes:${minecraft_version}-${apothic_attributes_version}")
+
+    // Generates the refmap that maps the client mixin's targets to SRG names at runtime.
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
-tasks.withType(ProcessResources).configureEach {
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
+}
+
+tasks.named('processResources', ProcessResources).configure {
     var replaceProperties = [
-            minecraft_version      : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
-            neo_version_range      : neo_version_range,
-            loader_version_range   : loader_version_range,
+            minecraft_version       : minecraft_version,
+            minecraft_version_range : minecraft_version_range,
+            forge_version           : forge_version,
+            forge_version_range     : forge_version_range,
+            loader_version_range    : loader_version_range,
             apotheosis_version_range: apotheosis_version_range,
-            mod_id                 : mod_id,
-            mod_name               : mod_name,
-            mod_license            : mod_license,
-            mod_version            : mod_version,
-            mod_authors            : mod_authors,
-            mod_description        : mod_description
+            mod_id                  : mod_id,
+            mod_name                : mod_name,
+            mod_license             : mod_license,
+            mod_version             : mod_version,
+            mod_authors             : mod_authors,
+            mod_description         : mod_description
     ]
     inputs.properties replaceProperties
 
-    filesMatching(['META-INF/neoforge.mods.toml']) {
-        expand replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
     }
 }
 
-// The dev self-test driver is loaded reflectively and only when -Deasyautoreforger.devtest is set.
-// Keep it out of the jar that players download.
 tasks.named('jar', Jar).configure {
+    // The dev self-test driver is loaded reflectively and only when -Deasyautoreforger.devtest is set
+    // (Gradle dev runs). Keep it out of the jar that players download.
     exclude 'com/uncraftbar/easyautoreforger/dev/**'
+
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+                // Forge 1.20.1 reads mixin configs from the manifest, not from mods.toml.
+                'MixinConfigs'            : "${mod_id}.mixins.json"
+        ])
+    }
+
+    finalizedBy 'reobfJar'
 }
 
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
-            from components.java
+            artifact jar
         }
     }
     repositories {
@@ -138,11 +157,4 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-}
-
-idea {
-    module {
-        downloadSources = true
-        downloadJavadoc = true
-    }
 }

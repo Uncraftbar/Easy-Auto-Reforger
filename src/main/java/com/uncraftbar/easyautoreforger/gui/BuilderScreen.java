@@ -567,6 +567,9 @@ public class BuilderScreen extends Screen {
             rebuildPending = false;
             rebuildWidgets();
         }
+        // 1.20.1 screens draw their own background (1.20.2+ does it inside Screen.render).
+        renderBackground(graphics);
+        GuiTheme.backdrop(graphics, width, height);
         super.render(graphics, mouseX, mouseY, partialTick);
 
         boolean dirty = !normalized(working).sameAs(normalized(original));

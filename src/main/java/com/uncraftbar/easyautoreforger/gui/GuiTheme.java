@@ -48,6 +48,26 @@ public final class GuiTheme {
         outline(graphics, left, top, right, bottom, hovered ? ACCENT_DIM : BORDER);
     }
 
+    /**
+     * Extra darkening over vanilla's 1.20.1 screen background. 1.20.5+ blurs the world and chat behind menus;
+     * without the blur, chat lines would show through the builder's lists and text.
+     */
+    public static void backdrop(GuiGraphics graphics, int width, int height) {
+        graphics.fill(0, 0, width, height, 0x90000000);
+    }
+
+    /**
+     * Background of a scrolling list: Minecraft 1.20.1 lists only know the dirt texture, so this draws the dark
+     * translucent panel and the light/dark separator lines that 1.20.5+ lists draw by default.
+     */
+    public static void listBackground(GuiGraphics graphics, int left, int top, int right, int bottom) {
+        graphics.fill(left, top, right, bottom, 0x80000000);
+        graphics.fill(left, top - 2, right, top - 1, 0x40FFFFFF);
+        graphics.fill(left, top - 1, right, top, 0xC0000000);
+        graphics.fill(left, bottom, right, bottom + 1, 0xC0000000);
+        graphics.fill(left, bottom + 1, right, bottom + 2, 0x40FFFFFF);
+    }
+
     public static void outline(GuiGraphics graphics, int left, int top, int right, int bottom, int color) {
         graphics.fill(left, top, right, top + 1, color);
         graphics.fill(left, bottom - 1, right, bottom, color);

@@ -1,21 +1,18 @@
 package com.uncraftbar.easyautoreforger.apoth;
 
 import com.uncraftbar.easyautoreforger.EasyAutoReforgerMod;
-import dev.shadowsoffire.apotheosis.affix.Affix;
-import dev.shadowsoffire.apotheosis.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.loot.LootController;
-import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.tiers.GenContext;
-import dev.shadowsoffire.apotheosis.tiers.WorldTier;
+import dev.shadowsoffire.apotheosis.adventure.affix.Affix;
+import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.adventure.loot.LootController;
+import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -27,11 +24,12 @@ import java.util.function.Predicate;
 
 /**
  * A few thousand simulated reforge choices for one item + rarity, made with Apotheosis' own generator
- * ({@code LootController.createLootItem}, the call the reforging table makes). Affixes, rarities and the
- * player's world tier are synced to the client, so the weights match the server's.
+ * ({@code LootController.createLootItem}, the call the reforging table makes). Affixes and rarities are
+ * synced to the client, so the client rolls from the same pool as the server.
  *
  * <p>Every odds number in the mod is read from these samples: how often each affix appears, and how
- * often any filter combination matches. Results are cached per item, rarity, world tier and luck.</p>
+ * often any filter combination matches. Results are cached per item, rarity and socket count (Apotheosis 7
+ * has no world tiers, and luck does not change a reforge).</p>
  */
 public final class ReforgeSimulation {
     public static final int SAMPLES = 2000;
@@ -54,15 +52,13 @@ public final class ReforgeSimulation {
     /** Cached simulation for the context, or null without a rarity, player or when generation fails. */
     @Nullable
     public static ReforgeSimulation of(ReforgeContext context) {
-        Player player = Minecraft.getInstance().player;
-        if (player == null || context.rarity() == null) return null;
-        String key = BuiltInRegistries.ITEM.getKey(context.input().getItem()) + "|"
-            + RarityRegistry.INSTANCE.getKey(context.rarity()) + "|" + WorldTier.getTier(player) + "|"
-            + Math.round(player.getLuck() * 10) + "|" + Affixes.sockets(context.input());
+        if (Minecraft.getInstance().player == null || context.rarity() == null) return null;
+        String key = ForgeRegistries.ITEMS.getKey(context.input().getItem()) + "|"
+            + RarityRegistry.INSTANCE.getKey(context.rarity()) + "|" + Affixes.sockets(context.input());
         ReforgeSimulation cached = CACHE.get(key);
         if (cached != null) return cached;
 
-        ReforgeSimulation simulation = run(context, player);
+        ReforgeSimulation simulation = run(context);
         if (simulation != null) CACHE.put(key, simulation);
         return simulation;
     }
@@ -70,20 +66,20 @@ public final class ReforgeSimulation {
     /** Affixes are datapack content: forget everything when the player joins another world or server. */
     public static void clearCache() {
         CACHE.clear();
+        Affixes.clearCache();
     }
 
     @Nullable
-    private static ReforgeSimulation run(ReforgeContext context, Player player) {
+    private static ReforgeSimulation run(ReforgeContext context) {
         long started = System.nanoTime();
         RandomSource random = RandomSource.create();
         List<ItemStack> samples = new ArrayList<>(SAMPLES);
         Object2IntMap<ResourceLocation> counts = new Object2IntOpenHashMap<>();
         try {
             for (int sample = 0; sample < SAMPLES; sample++) {
-                GenContext generation = GenContext.forPlayer(random, player);
-                ItemStack result = LootController.createLootItem(context.input().copy(), context.rarity(), generation);
+                ItemStack result = LootController.createLootItem(context.input().copy(), context.rarity(), random);
                 samples.add(result);
-                for (DynamicHolder<Affix> affix : AffixHelper.getAffixes(result).keySet()) {
+                for (DynamicHolder<? extends Affix> affix : AffixHelper.getAffixes(result).keySet()) {
                     counts.mergeInt(affix.getId(), 1, Integer::sum);
                 }
             }

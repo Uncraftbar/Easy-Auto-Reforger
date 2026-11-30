@@ -15,12 +15,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ContainerScreenEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.ContainerScreenEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -43,7 +43,7 @@ public final class ClientEventHandler {
     @Nullable private CustomImageButton toggleButton;
 
     private static ResourceLocation icon(String name) {
-        return ResourceLocation.fromNamespaceAndPath(EasyAutoReforgerMod.MODID, "gui/" + name + ".png");
+        return new ResourceLocation(EasyAutoReforgerMod.MODID, "gui/" + name + ".png");
     }
 
     @SubscribeEvent
@@ -207,7 +207,8 @@ public final class ClientEventHandler {
     }
 
     @SubscribeEvent
-    public void onClientTick(ClientTickEvent.Post event) {
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
         automation.clientTick();
         AugmentAutomation.INSTANCE.clientTick();
         Minecraft minecraft = Minecraft.getInstance();

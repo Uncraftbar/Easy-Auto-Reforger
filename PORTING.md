@@ -153,6 +153,12 @@ Paths below such as `A21:affix/reforging/ReforgingMenu.java:45-61` are relative 
 | World-tier tutorial | n/a | hides names and modifiers client-side only; data is still present (`affix/AffixHelper.java:369-378`) | same |
 | Module toggle | the Adventure module can be disabled (`Apotheosis.java:78,91,109`); then there is no table and no affixes | always on | always on |
 
+**Augmenting table on 1.20 (Apotheosis 7.4.0+, `A20:affix/augmenting/AugmentingMenu.java`):** same slots (0 item, 1 Sigils of
+Enhancement) and button encoding (`REROLL | index << 1`, index into `computeItemAffixes`, sorted by id, `durable` excluded). A reroll
+costs `REROLL_COST = 1` sigil and **no experience**, and picks uniformly among `LootController.getAvailableAffixes` (same type, not on
+the item yet, `canApplyTo`). Apotheosis 7 affixes have no weights, world tiers or exclusive sets; all mob-effect affixes are
+`ABILITY` (the `POTION` and `ANCIENT` types exist but no built-in affix uses them).
+
 Consequences for the plan:
 - Filters keyed by affix ID **do not carry over** between the 1.20 and 1.21 branches.
 - A durability filter needs version-specific code.
@@ -329,7 +335,7 @@ Mirror Easy-Auto-Cycler (`<loader>-<mc>`, tags `<loader>-v<mc>-<modversion>`, ja
 |---|---|---|---|
 | `neoforge-1.21.1` | PoC baseline; `main` can track it at first, like EAC did | `[8.0.0,9)` | API verified unchanged 8.0.0–8.9.0 |
 | `neoforge-26.1.2` | port 2 | `[9.0.0,10)` | same loader family. Copy the GUI/input changes from EAC `neoforge-26.1.2`; swap the click-packet and accessor code |
-| `forge-1.20.1` | port 3 | `[7.0.0,8)` (API checked at 7.4.8 only) | start from EAC `forge-1.20.1` build files (FG6 + MixinGradle + refmap). Also test on NeoForge 47.1.x, which Apotheosis 7 supports (unverified for this mod) |
+| `forge-1.20.1` | port 3 (done) | `[7.4.0,8)`: the augmenting table, `Affix.getAugmentingText` and `adventure.socket.SocketHelper` only exist from 7.4.0; every signature the port uses is identical in 7.4.0 and 7.4.8 (javap) | start from EAC `forge-1.20.1` build files (FG6 + MixinGradle + refmap). Also test on NeoForge 47.1.x, which Apotheosis 7 supports (unverified for this mod) |
 | `fabric-1.20.1` | only on demand | Zenith / Zenith Renewed | separate research needed |
 
 Keep the core state machine (ack counting, validation, filter evaluation) loader-neutral. Put one small per-branch adapter behind it for:
@@ -344,6 +350,6 @@ Keep the core state machine (ack counting, validation, filter evaluation) loader
 - Behaviour on hybrid servers and anti-cheat mods.
 - Zenith internals.
 - Forge-1.20.1 jar running on NeoForge 47.1.x.
-- Apotheosis 7.0–7.4.7 API: only 7.4.8 was inspected.
+- Apotheosis 7.0–7.3.x: not supported (no augmenting table, older socket package). 7.4.0–7.4.8 have the same API (checked with javap).
 - Pixel-exact button placement: derived from the texture, not tested in game.
 - Ordering of NeoForge `AdvancedContainerSetDataPayload` relative to the SetContent: reasoned from the code, not observed.
